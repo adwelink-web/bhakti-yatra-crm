@@ -6,6 +6,22 @@ import {
   syncLocalLeadsToSupabase,
 } from "../services/databaseService";
 import { resetPackages } from "../services/packageService";
+import {
+  AlertIcon,
+  BuildingIcon,
+  CloudIcon,
+  CodeIcon,
+  DatabaseIcon,
+  DownloadIcon,
+  LockIcon,
+  PackageIcon,
+  RefreshIcon,
+  SettingsIcon,
+  ShieldIcon,
+  SparklesIcon,
+  UploadIcon,
+  ZapIcon,
+} from "./Icons";
 import "./SettingsTab.css";
 
 export default function SettingsTab({
@@ -78,22 +94,25 @@ export default function SettingsTab({
   const [showSqlGuide, setShowSqlGuide] = useState(false);
   const [dbTesting, setDbTesting] = useState(false);
 
-  // Active section filter (All or specific tab)
+  // Active section filter
   const [activeSection, setActiveSection] = useState("all");
+
+  // Styled Confirmation Modal state (replaces window.confirm)
+  const [confirmAction, setConfirmAction] = useState(null); // "reseed" | "resetPackages" | "factoryReset" | null
 
   // Handler: Update Admin PIN
   const handleUpdatePin = (e) => {
     e.preventDefault();
     if (currentPin !== activeSavedPin) {
-      showToast("❌ Incorrect current PIN! Please enter the valid security PIN.");
+      showToast("Incorrect current PIN! Please enter your valid security PIN.");
       return;
     }
     if (newPin.length !== 4 || !/^\d{4}$/.test(newPin)) {
-      showToast("⚠️ New PIN must be exactly 4 numeric digits!");
+      showToast("New PIN must be exactly 4 numeric digits.");
       return;
     }
     if (newPin !== confirmPin) {
-      showToast("⚠️ New PIN and Confirm PIN do not match!");
+      showToast("New PIN and Confirm PIN do not match.");
       return;
     }
 
@@ -101,21 +120,21 @@ export default function SettingsTab({
     setCurrentPin("");
     setNewPin("");
     setConfirmPin("");
-    showToast("✅ Admin access PIN updated successfully!");
+    showToast("Admin access PIN updated successfully.");
   };
 
   // Handler: Save Agency Profile
   const handleSaveAgencyProfile = (e) => {
     e.preventDefault();
     localStorage.setItem("yatra_agency_info", JSON.stringify(agencyProfile));
-    showToast("✅ Agency profile details saved successfully!");
+    showToast("Agency profile details saved.");
   };
 
   // Handler: Save Bot Config
   const handleSaveBotConfig = (e) => {
     e.preventDefault();
     localStorage.setItem("yatra_bot_settings", JSON.stringify(botConfig));
-    showToast("✅ AI Assistant preferences saved successfully!");
+    showToast("AI Assistant preferences saved & synced.");
   };
 
   // Handler: Save Supabase Cloud Config
@@ -123,7 +142,7 @@ export default function SettingsTab({
     e.preventDefault();
     if (supabaseUrl) localStorage.setItem("yatra_supabase_url", supabaseUrl.trim());
     if (supabaseKey) localStorage.setItem("yatra_supabase_key", supabaseKey.trim());
-    showToast("✅ Cloud database parameters updated successfully!");
+    showToast("Cloud database configuration updated.");
   };
 
   // Handler: Test DB Connection
@@ -134,12 +153,12 @@ export default function SettingsTab({
     if (result.success) {
       if (result.tableMissing) {
         setShowSqlGuide(true);
-        showToast("⚠️ Connected! Please create the 'leads' table using the SQL guide.");
+        showToast("Connected! Please create the 'leads' table using the SQL setup guide.");
       } else {
-        showToast("🟢 " + result.message);
+        showToast(result.message);
       }
     } else {
-      showToast("❌ " + result.message);
+      showToast(result.message);
     }
   };
 
@@ -149,10 +168,10 @@ export default function SettingsTab({
     const res = await syncLocalLeadsToSupabase();
     setDbTesting(false);
     if (res.success) {
-      showToast(`☁️ Successfully synced ${res.count} leads to Supabase Cloud!`);
+      showToast(`Successfully synced ${res.count} leads to Supabase Cloud.`);
       if (onReloadData) onReloadData();
     } else {
-      showToast("❌ Cloud sync failed: " + res.message);
+      showToast("Cloud sync failed: " + res.message);
     }
   };
 
@@ -175,7 +194,7 @@ export default function SettingsTab({
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    showToast("📥 CRM Data Backup downloaded successfully!");
+    showToast("CRM backup JSON downloaded.");
   };
 
   // Handler: Import Backup JSON
@@ -201,46 +220,33 @@ export default function SettingsTab({
           localStorage.setItem("yatra_bot_settings", JSON.stringify(parsed.bot));
           setBotConfig(parsed.bot);
         }
-        showToast("✅ Backup restored successfully!");
+        showToast("Backup restored successfully.");
         if (onReloadData) onReloadData();
-      } catch (err) {
-        showToast("❌ Invalid JSON file! Please choose a valid backup file.");
+      } catch {
+        showToast("Invalid JSON file. Please upload a valid CRM backup.");
       }
     };
     reader.readAsText(file);
     e.target.value = "";
   };
 
-  // Handler: Reseed Leads
-  const handleReseedLeads = () => {
-    if (window.confirm("Are you sure you want to restore the sample devotee leads?")) {
+  const executeConfirmedAction = () => {
+    if (confirmAction === "reseed") {
       reseedLocalLeads();
-      showToast("🔄 Sample devotee leads restored successfully!");
+      showToast("Sample devotee leads restored.");
       if (onReloadData) onReloadData();
-    }
-  };
-
-  // Handler: Reset Packages
-  const handleResetPackages = () => {
-    if (window.confirm("Are you sure you want to restore the standard pilgrimage packages?")) {
+    } else if (confirmAction === "resetPackages") {
       resetPackages();
-      showToast("🔄 Standard pilgrimage packages restored successfully!");
+      showToast("Standard pilgrimage packages restored.");
       if (onReloadData) onReloadData();
-    }
-  };
-
-  // Handler: Factory Reset
-  const handleFactoryReset = () => {
-    const confirmed = window.confirm(
-      "⚠️ WARNING: This will permanently delete all cached devotee leads, custom tour packages, and reset the admin PIN to default (1234). Proceed with factory reset?"
-    );
-    if (confirmed) {
+    } else if (confirmAction === "factoryReset") {
       clearAllLocalLeads();
       resetPackages();
       localStorage.removeItem("yatra_admin_pin");
-      showToast("⚠️ All CRM data reset to factory defaults!");
+      showToast("CRM data reset to factory defaults.");
       if (onReloadData) onReloadData();
     }
+    setConfirmAction(null);
   };
 
   return (
@@ -248,53 +254,62 @@ export default function SettingsTab({
       {/* Top Banner / Summary Header */}
       <div className="settings-header-banner">
         <div className="settings-header-info">
-          <h2>⚙️ System & Agency Settings</h2>
+          <h2>
+            <SettingsIcon size={20} className="header-title-icon" />
+            <span>System & Agency Settings</span>
+          </h2>
           <p>Manage administrator security, agency profile, AI parameters, and cloud database synchronization.</p>
         </div>
         <div className="settings-header-actions">
           <button className="btn-lock-session" onClick={onLockDashboard} title="Lock Admin Session">
-            🔒 Lock Dashboard
+            <LockIcon size={15} />
+            <span>Lock Dashboard</span>
           </button>
         </div>
       </div>
 
-      {/* Quick Navigation Filter Pills */}
+      {/* Quick Navigation Filter Pills (Equal Height SVG Pills) */}
       <div className="settings-nav-pills">
         <button
           className={`settings-nav-pill ${activeSection === "all" ? "active" : ""}`}
           onClick={() => setActiveSection("all")}
         >
-          All Settings
+          <span>All Settings</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "security" ? "active" : ""}`}
           onClick={() => setActiveSection("security")}
         >
-          🔐 Admin Security PIN
+          <ShieldIcon size={14} />
+          <span>Security PIN</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "agency" ? "active" : ""}`}
           onClick={() => setActiveSection("agency")}
         >
-          🏢 Agency Profile
+          <BuildingIcon size={14} />
+          <span>Agency Profile</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "ai" ? "active" : ""}`}
           onClick={() => setActiveSection("ai")}
         >
-          🤖 AI Persona Settings
+          <SparklesIcon size={14} />
+          <span>AI Persona</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "database" ? "active" : ""}`}
           onClick={() => setActiveSection("database")}
         >
-          ☁️ Cloud Sync
+          <CloudIcon size={14} />
+          <span>Cloud Sync</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "backup" ? "active" : ""}`}
           onClick={() => setActiveSection("backup")}
         >
-          💾 Backup & Restore
+          <DatabaseIcon size={14} />
+          <span>Backup & Reset</span>
         </button>
       </div>
 
@@ -305,14 +320,17 @@ export default function SettingsTab({
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
               <div className="settings-card-pro-title">
-                <span className="card-pro-icon">🔐</span>
+                <span className="card-pro-icon">
+                  <ShieldIcon size={18} />
+                </span>
                 <div>
                   <h4>Admin Security & Access PIN</h4>
                   <p>Update administrator dashboard login PIN (Default: 1234)</p>
                 </div>
               </div>
               <span className={`status-badge ${activeSavedPin === "1234" ? "badge-warning" : "badge-success"}`}>
-                {activeSavedPin === "1234" ? "⚠️ Default PIN Active" : "🛡️ Custom PIN Protected"}
+                <span className={`badge-dot ${activeSavedPin === "1234" ? "amber" : "green"}`} />
+                {activeSavedPin === "1234" ? "Default PIN Active" : "Custom PIN Protected"}
               </span>
             </div>
 
@@ -370,7 +388,7 @@ export default function SettingsTab({
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  💾 Update Security PIN
+                  Update Security PIN
                 </button>
               </div>
             </form>
@@ -382,7 +400,9 @@ export default function SettingsTab({
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
               <div className="settings-card-pro-title">
-                <span className="card-pro-icon">🏢</span>
+                <span className="card-pro-icon">
+                  <BuildingIcon size={18} />
+                </span>
                 <div>
                   <h4>Agency Profile & Devotee Helpdesk</h4>
                   <p>In-app branding, official WhatsApp support, and helpline details</p>
@@ -452,7 +472,7 @@ export default function SettingsTab({
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  💾 Save Agency Profile
+                  Save Agency Profile
                 </button>
               </div>
             </form>
@@ -464,13 +484,18 @@ export default function SettingsTab({
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
               <div className="settings-card-pro-title">
-                <span className="card-pro-icon">🤖</span>
+                <span className="card-pro-icon">
+                  <SparklesIcon size={18} />
+                </span>
                 <div>
                   <h4>AI Assistant & Persona Settings</h4>
                   <p>Configure model engine, conversation tone, and automated lead capture</p>
                 </div>
               </div>
-              <span className="status-badge badge-model">⚡ Gemini 2.5 Flash Active</span>
+              <span className="status-badge badge-model">
+                <ZapIcon size={12} />
+                <span>Gemini 2.5 Flash Active</span>
+              </span>
             </div>
 
             <form onSubmit={handleSaveBotConfig} className="settings-card-body">
@@ -482,9 +507,9 @@ export default function SettingsTab({
                     value={botConfig.tone}
                     onChange={(e) => setBotConfig({ ...botConfig, tone: e.target.value })}
                   >
-                    <option value="bhakt">🙏 Devotional & Warm (Respectful traditional greeting, Jai Shri Ram)</option>
-                    <option value="advisor">🏛️ Professional Pilgrimage Consultant (Structured & itinerary-focused)</option>
-                    <option value="concise">⚡ Fast & Concise (Direct package timings & budget)</option>
+                    <option value="bhakt">Devotional & Warm (Traditional respectful greeting)</option>
+                    <option value="advisor">Professional Pilgrimage Consultant (Itinerary-focused)</option>
+                    <option value="concise">Fast & Concise (Direct timings & pricing)</option>
                   </select>
                 </div>
                 <div className="form-group-pro">
@@ -498,7 +523,7 @@ export default function SettingsTab({
                     />
                     <label htmlFor="autoExtractCheck" style={{ margin: 0, cursor: "pointer" }}>
                       <strong>Auto-Extract Leads</strong>
-                      <small>Automatically captures Name, Phone, Destination, and Travellers from chat.</small>
+                      <small>Automatically captures Name, Phone, Destination & Travellers from chat.</small>
                     </label>
                   </div>
                 </div>
@@ -507,7 +532,7 @@ export default function SettingsTab({
               <div className="form-group-pro" style={{ marginTop: "12px" }}>
                 <label>Bot Initial Welcome Greeting</label>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={botConfig.welcomeMsg}
                   onChange={(e) => setBotConfig({ ...botConfig, welcomeMsg: e.target.value })}
                   className="input-pro textarea-pro"
@@ -517,7 +542,7 @@ export default function SettingsTab({
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  💾 Save AI Preferences
+                  Save AI Preferences
                 </button>
               </div>
             </form>
@@ -529,14 +554,17 @@ export default function SettingsTab({
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
               <div className="settings-card-pro-title">
-                <span className="card-pro-icon">☁️</span>
+                <span className="card-pro-icon">
+                  <CloudIcon size={18} />
+                </span>
                 <div>
                   <h4>Database & Cloud Synchronization</h4>
                   <p>Enterprise Supabase PostgreSQL cloud sync & resilient local storage status</p>
                 </div>
               </div>
-              <span className={`status-badge ${supabaseUrl ? "badge-success" : "badge-neutral"}`}>
-                {supabaseUrl ? "🟢 Cloud DB Configured" : "🟡 Local Browser Mode"}
+              <span className={`status-badge ${supabaseUrl ? "badge-success" : "badge-warning"}`}>
+                <span className={`badge-dot ${supabaseUrl ? "green" : "amber"}`} />
+                {supabaseUrl ? "Cloud DB Configured" : "Local Browser Mode"}
               </span>
             </div>
 
@@ -583,7 +611,8 @@ export default function SettingsTab({
                     onClick={handleTestDb}
                     disabled={dbTesting}
                   >
-                    {dbTesting ? "Testing..." : "⚡ Test Connection"}
+                    <ZapIcon size={14} />
+                    <span>{dbTesting ? "Testing..." : "Test Connection"}</span>
                   </button>
                   {supabaseUrl && (
                     <button
@@ -593,7 +622,8 @@ export default function SettingsTab({
                       disabled={dbTesting}
                       title="Sync all current leads to Supabase"
                     >
-                      ☁️ Sync Leads to Cloud
+                      <CloudIcon size={14} />
+                      <span>Sync Leads</span>
                     </button>
                   )}
                   <button
@@ -601,7 +631,8 @@ export default function SettingsTab({
                     className="btn-pro-outline"
                     onClick={() => setShowSqlGuide(!showSqlGuide)}
                   >
-                    {showSqlGuide ? "Hide SQL Setup" : "📋 View SQL Setup"}
+                    <CodeIcon size={14} />
+                    <span>{showSqlGuide ? "Hide SQL Setup" : "View SQL Setup"}</span>
                   </button>
                 </div>
               </div>
@@ -629,7 +660,7 @@ export default function SettingsTab({
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  💾 Save Cloud Config
+                  Save Cloud Config
                 </button>
               </div>
             </form>
@@ -641,7 +672,9 @@ export default function SettingsTab({
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
               <div className="settings-card-pro-title">
-                <span className="card-pro-icon">💾</span>
+                <span className="card-pro-icon">
+                  <DatabaseIcon size={18} />
+                </span>
                 <div>
                   <h4>Data Management, Backup & Maintenance</h4>
                   <p>Download full JSON backup, restore previous data, or reset system defaults</p>
@@ -653,24 +686,34 @@ export default function SettingsTab({
               <div className="backup-actions-grid">
                 {/* 1. Download Backup */}
                 <div className="backup-action-card">
-                  <div className="backup-icon">📥</div>
-                  <div className="backup-info">
-                    <h5>Download Full Backup</h5>
-                    <p>Export all devotee leads, tour packages, and settings to a JSON backup file.</p>
+                  <div className="backup-card-top">
+                    <div className="backup-icon-wrap">
+                      <DownloadIcon size={18} />
+                    </div>
+                    <div className="backup-info">
+                      <h5>Download Full Backup</h5>
+                      <p>Export all devotee leads, tour packages, and settings to a JSON backup file.</p>
+                    </div>
                   </div>
-                  <button className="btn-pro-primary" onClick={handleDownloadBackup}>
-                    Download .JSON
+                  <button type="button" className="btn-pro-primary" onClick={handleDownloadBackup}>
+                    <DownloadIcon size={14} />
+                    <span>Download .JSON</span>
                   </button>
                 </div>
 
                 {/* 2. Restore Backup */}
                 <div className="backup-action-card">
-                  <div className="backup-icon">📤</div>
-                  <div className="backup-info">
-                    <h5>Restore from Backup</h5>
-                    <p>Recover leads and packages from a previously exported JSON backup file.</p>
+                  <div className="backup-card-top">
+                    <div className="backup-icon-wrap">
+                      <UploadIcon size={18} />
+                    </div>
+                    <div className="backup-info">
+                      <h5>Restore from Backup</h5>
+                      <p>Recover leads and packages from a previously exported JSON backup file.</p>
+                    </div>
                   </div>
                   <label className="btn-pro-outline btn-file-label">
+                    <UploadIcon size={14} />
                     <span>Upload .JSON</span>
                     <input
                       type="file"
@@ -683,25 +726,35 @@ export default function SettingsTab({
 
                 {/* 3. Re-seed Sample Leads */}
                 <div className="backup-action-card">
-                  <div className="backup-icon">🔄</div>
-                  <div className="backup-info">
-                    <h5>Re-seed Sample Leads</h5>
-                    <p>Reload 3 realistic sample devotee leads for testing and demo purposes.</p>
+                  <div className="backup-card-top">
+                    <div className="backup-icon-wrap">
+                      <RefreshIcon size={18} />
+                    </div>
+                    <div className="backup-info">
+                      <h5>Re-seed Sample Leads</h5>
+                      <p>Reload realistic sample devotee leads for testing and demonstration.</p>
+                    </div>
                   </div>
-                  <button className="btn-pro-outline" onClick={handleReseedLeads}>
-                    Restore Sample Leads
+                  <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("reseed")}>
+                    <RefreshIcon size={14} />
+                    <span>Restore Sample Leads</span>
                   </button>
                 </div>
 
                 {/* 4. Reset Packages */}
                 <div className="backup-action-card">
-                  <div className="backup-icon">📦</div>
-                  <div className="backup-info">
-                    <h5>Reset Pilgrimage Packages</h5>
-                    <p>Reload the original 6 standard pilgrimage packages.</p>
+                  <div className="backup-card-top">
+                    <div className="backup-icon-wrap">
+                      <PackageIcon size={18} />
+                    </div>
+                    <div className="backup-info">
+                      <h5>Reset Pilgrimage Packages</h5>
+                      <p>Reload the original 6 standard pilgrimage packages into the catalog.</p>
+                    </div>
                   </div>
-                  <button className="btn-pro-outline" onClick={handleResetPackages}>
-                    Reset Packages
+                  <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("resetPackages")}>
+                    <PackageIcon size={14} />
+                    <span>Reset Packages</span>
                   </button>
                 </div>
               </div>
@@ -709,13 +762,15 @@ export default function SettingsTab({
               {/* Danger Zone */}
               <div className="danger-zone-box">
                 <div className="danger-zone-left">
-                  <span className="danger-icon">⚠️</span>
+                  <span className="danger-icon-wrap">
+                    <AlertIcon size={20} />
+                  </span>
                   <div>
                     <strong>Danger Zone: Factory Reset</strong>
-                    <p>All cached leads, custom packages, and settings will be wiped, and the PIN will reset to default (1234).</p>
+                    <p>All cached leads, custom packages, and settings will be wiped, and the PIN will reset to 1234.</p>
                   </div>
                 </div>
-                <button className="btn-danger-solid" onClick={handleFactoryReset}>
+                <button type="button" className="btn-danger-solid" onClick={() => setConfirmAction("factoryReset")}>
                   Factory Reset CRM
                 </button>
               </div>
@@ -723,6 +778,42 @@ export default function SettingsTab({
           </div>
         )}
       </div>
+
+      {/* STYLED IN-APP CONFIRMATION MODAL */}
+      {confirmAction && (
+        <div className="drawer-backdrop" onClick={() => setConfirmAction(null)}>
+          <div className="crm-modal-box" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div className="crm-modal-header">
+              <h3 style={{ color: confirmAction === "factoryReset" ? "var(--crm-danger)" : "var(--crm-text)" }}>
+                {confirmAction === "reseed" && "Restore Sample Leads"}
+                {confirmAction === "resetPackages" && "Reset Tour Packages"}
+                {confirmAction === "factoryReset" && "Confirm Factory Reset"}
+              </h3>
+              <button className="btn-icon-soft" onClick={() => setConfirmAction(null)}>✕</button>
+            </div>
+            <div className="crm-modal-body">
+              <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.55 }}>
+                {confirmAction === "reseed" && "This will restore the 3 realistic sample devotee leads to your local CRM cache."}
+                {confirmAction === "resetPackages" && "This will reset your pilgrimage packages catalog back to the 6 standard packages."}
+                {confirmAction === "factoryReset" && "Warning: This will permanently wipe all locally cached leads, custom tour packages, and reset your admin PIN back to 1234. This action cannot be undone."}
+              </p>
+            </div>
+            <div className="crm-modal-footer">
+              <button type="button" className="btn-secondary" onClick={() => setConfirmAction(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                style={confirmAction === "factoryReset" ? { background: "var(--crm-danger)" } : undefined}
+                onClick={executeConfirmedAction}
+              >
+                {confirmAction === "factoryReset" ? "Reset Everything" : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

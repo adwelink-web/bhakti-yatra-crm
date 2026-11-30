@@ -59,7 +59,8 @@
   font-size: 0.85rem;
   color: #786E67;
   margin: 0 0 24px 0;
-  line-height: 1.45;
+  line-height: 1.5;
+  text-wrap: balance;
 }
 
 .pin-form {

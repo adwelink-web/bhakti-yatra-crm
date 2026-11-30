@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
   fetchLeads,
   createLead,
@@ -8,6 +8,28 @@ import {
   getStorageInfo,
 } from "../services/databaseService";
 import { fetchPackages, savePackage, deletePackage } from "../services/packageService";
+import {
+  ArrowRightIcon,
+  CalendarIcon,
+  ChatIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  DownloadIcon,
+  EditIcon,
+  FlameIcon,
+  KanbanIcon,
+  MapPinIcon,
+  OverviewIcon,
+  PackageIcon,
+  PhoneIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  SettingsIcon,
+  TrashIcon,
+  UsersIcon,
+  WhatsAppIcon,
+} from "./Icons";
 import SettingsTab from "./SettingsTab";
 import "./CrmDashboard.css";
 import "./ToursCatalog.css";
@@ -34,6 +56,15 @@ function getDhamIcon(dest) {
   return "🛕";
 }
 
+function formatLeadRef(id) {
+  if (!id) return "YT-001";
+  const s = String(id);
+  if (s.startsWith("seed-")) {
+    return `YT-10${s.replace("seed-", "")}`;
+  }
+  return `YT-${s.slice(-4).toUpperCase()}`;
+}
+
 const STATUS_CONFIG = {
   new: { label: "New Lead", pillClass: "new", dotColor: "#F59E0B" },
   contacted: { label: "Contacted", pillClass: "contacted", dotColor: "#3B82F6" },
@@ -45,9 +76,9 @@ function formatDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   return (
-    d.toLocaleDateString("hi-IN", { day: "numeric", month: "short", year: "numeric" }) +
-    " • " +
-    d.toLocaleTimeString("hi-IN", { hour: "2-digit", minute: "2-digit" })
+    d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) +
+    " · " +
+    d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true })
   );
 }
 
@@ -77,9 +108,15 @@ function downloadLeadsCsv(leads) {
 }
 
 export default function CrmDashboard({ onSwitchToChat }) {
-  // Navigation
-  const [activeTab, setActiveTab] = useState("leads"); // "overview" | "leads" | "pipeline" | "tours" | "settings"
+  // Navigation ("overview" | "leads" | "pipeline" | "tours" | "settings")
+  const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const viewBodyRef = useRef(null);
+
+  // Reset scroll position when switching tabs
+  useEffect(() => {
+    viewBodyRef.current?.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   // Data
   const [leads, setLeads] = useState([]);
@@ -101,7 +138,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
   // Toast Notifications
   const [toasts, setToasts] = useState([]);
   const showToast = (message) => {
-    const id = Date.now();
+    const id = Date.now() + Math.random();
     setToasts((curr) => [...curr, { id, message }]);
     setTimeout(() => {
       setToasts((curr) => curr.filter((t) => t.id !== id));
@@ -126,7 +163,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
     hindi: "",
     days: "3 Din · 2 Raat",
     price: "₹7,999",
-    from: "Delhi se",
+    from: "Delhi",
     icon: "ॐ",
     inclusions: "Hotel Stay, Satvik Meals, AC Cab, VIP Darshan Assist",
   });
@@ -170,14 +207,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
     await deleteLead(confirmDeleteId);
     if (inspectingLead?.id === confirmDeleteId) setInspectingLead(null);
     setConfirmDeleteId(null);
-    showToast("Devotee lead successfully deleted");
+    showToast("Devotee lead deleted successfully.");
     loadData();
   };
 
   const handleCreateLead = async (e) => {
     e.preventDefault();
     if (!addLeadForm.name.trim() || !addLeadForm.phone.trim()) {
-      return showToast("⚠️ Name and Phone are required!");
+      return showToast("Name and Phone are required.");
     }
     await createLead(addLeadForm);
     setShowAddLeadModal(false);
@@ -190,7 +227,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
       status: "new",
       notes: "",
     });
-    showToast("✅ New devotee lead saved successfully!");
+    showToast("New devotee lead saved successfully.");
     loadData();
   };
 
@@ -198,7 +235,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
   const handleSaveTourSubmit = (e) => {
     e.preventDefault();
     if (!tourForm.name.trim() || !tourForm.price.trim()) {
-      return showToast("⚠️ Package Name and Price are required!");
+      return showToast("Package Name and Price are required.");
     }
 
     const payload = {
@@ -221,7 +258,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
       icon: "ॐ",
       inclusions: "Hotel Stay, Satvik Meals, AC Cab, VIP Darshan Assist",
     });
-    showToast("✅ Pilgrimage package saved successfully!");
+    showToast("Pilgrimage package saved successfully.");
   };
 
   const handleOpenEditTour = (tour) => {
@@ -243,7 +280,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
     const updated = deletePackage(confirmDeleteTourId);
     setPackagesList(updated);
     setConfirmDeleteTourId(null);
-    showToast("Package deleted successfully");
+    showToast("Package deleted from catalog.");
   };
 
   // WhatsApp Sender
@@ -264,7 +301,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
     if (lead.status === "new") {
       handleUpdateStatus(lead.id, "contacted");
     }
-    showToast("📱 Opening WhatsApp chat...");
+    showToast("Opening WhatsApp chat...");
   };
 
   // Unique Destinations
@@ -327,7 +364,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
             }}
           >
             <div className="crm-nav-left">
-              <span>📊</span> Overview
+              <OverviewIcon size={16} />
+              <span>Overview</span>
             </div>
           </button>
 
@@ -339,7 +377,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
             }}
           >
             <div className="crm-nav-left">
-              <span>👥</span> All Leads
+              <UsersIcon size={16} />
+              <span>All Leads</span>
             </div>
             <span className="crm-nav-badge">{leads.length}</span>
           </button>
@@ -352,7 +391,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
             }}
           >
             <div className="crm-nav-left">
-              <span>📌</span> Pipeline Kanban
+              <KanbanIcon size={16} />
+              <span>Pipeline Kanban</span>
             </div>
             {stats.new > 0 && <span className="crm-nav-badge">{stats.new} new</span>}
           </button>
@@ -365,7 +405,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
             }}
           >
             <div className="crm-nav-left">
-              <span>📦</span> Yatra Packages
+              <PackageIcon size={16} />
+              <span>Yatra Packages</span>
             </div>
             <span className="crm-nav-badge">{packagesList.length}</span>
           </button>
@@ -378,7 +419,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
             }}
           >
             <div className="crm-nav-left">
-              <span>⚙️</span> Settings & PIN
+              <SettingsIcon size={16} />
+              <span>Settings & PIN</span>
             </div>
           </button>
         </nav>
@@ -388,7 +430,9 @@ export default function CrmDashboard({ onSwitchToChat }) {
             <div className="crm-admin-avatar">AD</div>
             <div className="crm-admin-meta">
               <strong>Admin Organiser</strong>
-              <span>● Operational</span>
+              <span>
+                <i className="status-online-dot" /> Operational
+              </span>
             </div>
           </div>
           <button
@@ -397,7 +441,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
               sessionStorage.removeItem("yatra_crm_auth");
               onSwitchToChat();
             }}
-            title="Lock Panel & Logout"
+            title="Lock Panel & Return to Chat"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
@@ -434,7 +478,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
           </div>
 
           <div className="crm-topbar-actions">
-            {activeTab === "tours" ? (
+            {activeTab === "tours" && (
               <button
                 className="btn-primary btn-topbar-action"
                 onClick={() => {
@@ -451,39 +495,44 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   setShowTourModal(true);
                 }}
               >
-                <span>+</span>
+                <PlusIcon size={15} />
                 <span className="btn-label-desktop">Add New Package</span>
                 <span className="btn-label-mobile">Package</span>
               </button>
-            ) : (
-              <>
-                <button
-                  className="btn-secondary btn-topbar-action btn-export-action"
-                  onClick={() => {
-                    const ok = downloadLeadsCsv(leads);
-                    if (ok) showToast("📥 Leads CSV downloaded successfully!");
-                  }}
-                  title="Export Leads CSV"
-                >
-                  <span>📥</span>
-                  <span className="btn-label-desktop">Export CSV</span>
-                </button>
-                <button
-                  className="btn-primary btn-topbar-action"
-                  onClick={() => setShowAddLeadModal(true)}
-                >
-                  <span>+</span>
-                  <span className="btn-label-desktop">New Lead</span>
-                  <span className="btn-label-mobile">Lead</span>
-                </button>
-              </>
             )}
+
+            {(activeTab === "overview" || activeTab === "leads") && (
+              <button
+                className="btn-secondary btn-topbar-action btn-export-action"
+                onClick={() => {
+                  const ok = downloadLeadsCsv(leads);
+                  if (ok) showToast("Leads CSV downloaded successfully.");
+                  else showToast("No leads available to export.");
+                }}
+                title="Export Leads CSV"
+              >
+                <DownloadIcon size={15} />
+                <span className="btn-label-desktop">Export CSV</span>
+              </button>
+            )}
+
+            {(activeTab === "overview" || activeTab === "leads" || activeTab === "pipeline") && (
+              <button
+                className="btn-primary btn-topbar-action"
+                onClick={() => setShowAddLeadModal(true)}
+              >
+                <PlusIcon size={15} />
+                <span className="btn-label-desktop">New Lead</span>
+                <span className="btn-label-mobile">Lead</span>
+              </button>
+            )}
+
             <button
               className="btn-secondary btn-topbar-action btn-bot-action"
               onClick={onSwitchToChat}
               title="Open Public Devotional Chatbot"
             >
-              <span>💬</span>
+              <ChatIcon size={15} />
               <span className="btn-label-desktop">Public Chatbot</span>
               <span className="btn-label-mobile">Bot</span>
             </button>
@@ -491,7 +540,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
         </header>
 
         {/* SCROLLABLE VIEW BODY */}
-        <main className="crm-view-body">
+        <main className="crm-view-body" ref={viewBodyRef}>
           {/* TAB 1: INTERACTIVE EXECUTIVE OVERVIEW */}
           {activeTab === "overview" && (
             <div className="overview-container">
@@ -500,7 +549,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 <div className="sync-ribbon-left">
                   {getStorageInfo().isCloud ? (
                     <span className="sync-badge cloud" title="Connected to Supabase PostgreSQL">
-                      <span className="sync-dot live" /> 🟢 Supabase Cloud DB Active
+                      <span className="sync-dot live" />
+                      <span>Supabase Cloud DB Active</span>
                     </span>
                   ) : (
                     <span
@@ -508,11 +558,15 @@ export default function CrmDashboard({ onSwitchToChat }) {
                       onClick={() => setActiveTab("settings")}
                       title="Click to configure Supabase Cloud in Settings"
                     >
-                      <span className="sync-dot pulse" /> 🟡 Local Storage Mode · <u>Connect Supabase Cloud ➔</u>
+                      <span className="sync-dot pulse" />
+                      <span>Local Storage Mode</span>
+                      <span className="sync-cta-link">
+                        Connect Cloud <ArrowRightIcon size={12} />
+                      </span>
                     </span>
                   )}
                   <span className="sync-time-label">
-                    Total Devotees Cached: <strong>{leads.length}</strong> · Active Tours: <strong>{packagesList.length}</strong>
+                    Cached Leads: <strong>{leads.length}</strong> · Active Tours: <strong>{packagesList.length}</strong>
                   </span>
                 </div>
                 <div className="sync-ribbon-right">
@@ -520,11 +574,12 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     className="btn-sync-refresh"
                     onClick={() => {
                       loadData();
-                      showToast("🔄 Data refreshed!");
+                      showToast("Data refreshed from storage.");
                     }}
                     title="Refresh data from database"
                   >
-                    🔄 Refresh
+                    <RefreshIcon size={13} />
+                    <span>Refresh</span>
                   </button>
                 </div>
               </div>
@@ -540,17 +595,18 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     setSearch("");
                     setActiveTab("leads");
                   }}
-                  title="Click to view all leads"
                 >
                   <div className="metric-card-header">
                     <span className="metric-title">Total Enquiries</span>
-                    <div className="metric-icon-wrap">👥</div>
+                    <div className="metric-icon-wrap">
+                      <UsersIcon size={15} />
+                    </div>
                   </div>
                   <span className="metric-value">{stats.total || 0}</span>
                   <span className="metric-footer">Lifetime captured leads</span>
                   <div className="metric-card-action-hint">
                     <span>View All Leads</span>
-                    <span>➔</span>
+                    <ArrowRightIcon size={13} />
                   </div>
                 </div>
 
@@ -562,17 +618,18 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     setFilterDest("all");
                     setActiveTab("leads");
                   }}
-                  title="Click to filter new devotee leads"
                 >
                   <div className="metric-card-header">
                     <span className="metric-title">New Enquiries</span>
-                    <div className="metric-icon-wrap">🟡</div>
+                    <div className="metric-icon-wrap">
+                      <ClockIcon size={15} />
+                    </div>
                   </div>
                   <span className="metric-value">{stats.new || 0}</span>
-                  <span className="metric-footer">Requires initial call/WhatsApp</span>
+                  <span className="metric-footer">Requires initial call / WA</span>
                   <div className="metric-card-action-hint">
                     <span>Filter New Leads</span>
-                    <span>➔</span>
+                    <ArrowRightIcon size={13} />
                   </div>
                 </div>
 
@@ -584,17 +641,18 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     setFilterDest("all");
                     setActiveTab("leads");
                   }}
-                  title="Click to filter devotees in discussion"
                 >
                   <div className="metric-card-header">
                     <span className="metric-title">In Discussion</span>
-                    <div className="metric-icon-wrap">🔵</div>
+                    <div className="metric-icon-wrap">
+                      <ChatIcon size={15} />
+                    </div>
                   </div>
                   <span className="metric-value">{stats.contacted || 0}</span>
                   <span className="metric-footer">Itinerary & rates shared</span>
                   <div className="metric-card-action-hint">
                     <span>Filter In Discussion</span>
-                    <span>➔</span>
+                    <ArrowRightIcon size={13} />
                   </div>
                 </div>
 
@@ -606,17 +664,18 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     setFilterDest("all");
                     setActiveTab("leads");
                   }}
-                  title="Click to filter confirmed yatras"
                 >
                   <div className="metric-card-header">
                     <span className="metric-title">Confirmed Yatras</span>
-                    <div className="metric-icon-wrap">🟢</div>
+                    <div className="metric-icon-wrap">
+                      <CheckCircleIcon size={15} />
+                    </div>
                   </div>
                   <span className="metric-value">{stats.booked || 0}</span>
                   <span className="metric-footer">Advance confirmed</span>
                   <div className="metric-card-action-hint">
                     <span>Filter Confirmed</span>
-                    <span>➔</span>
+                    <ArrowRightIcon size={13} />
                   </div>
                 </div>
 
@@ -630,65 +689,77 @@ export default function CrmDashboard({ onSwitchToChat }) {
                       setActiveTab("leads");
                     }
                   }}
-                  title="Click to filter leads for top destination"
                 >
                   <div className="metric-card-header">
                     <span className="metric-title">Most Demanded</span>
-                    <div className="metric-icon-wrap">🔥</div>
+                    <div className="metric-icon-wrap">
+                      <FlameIcon size={15} />
+                    </div>
                   </div>
                   <span className="metric-value">{stats.topDestination || "—"}</span>
                   <span className="metric-footer">
-                    {stats.topDestCount ? `${stats.topDestCount} devotee enquiries` : "Tracking active"}
+                    {stats.topDestCount
+                      ? `${stats.topDestCount} devotee ${stats.topDestCount === 1 ? "enquiry" : "enquiries"}`
+                      : "Tracking active"}
                   </span>
                   <div className="metric-card-action-hint">
-                    <span>Filter by Destination</span>
-                    <span>➔</span>
+                    <span>Filter Destination</span>
+                    <ArrowRightIcon size={13} />
                   </div>
                 </div>
               </div>
 
-              {/* Quick Actions Hub Grid */}
+              {/* Quick Actions Hub Grid (Fixed 4-col minmax(0, 1fr)) */}
               <div className="overview-quick-actions-grid">
                 <div className="quick-action-card" onClick={() => setShowAddLeadModal(true)}>
-                  <div className="quick-action-icon">➕</div>
-                  <div className="quick-action-content">
-                    <strong>Record New Devotee Lead</strong>
-                    <span>Manually save traveller info, destination & phone</span>
+                  <div className="quick-action-icon">
+                    <PlusIcon size={18} />
                   </div>
-                  <span className="quick-action-arrow">➔</span>
+                  <div className="quick-action-content">
+                    <strong>Record New Lead</strong>
+                    <span>Save traveller info & phone</span>
+                  </div>
+                  <ArrowRightIcon size={15} className="quick-action-arrow" />
                 </div>
 
                 <div className="quick-action-card" onClick={() => setActiveTab("pipeline")}>
-                  <div className="quick-action-icon">📌</div>
-                  <div className="quick-action-content">
-                    <strong>Pipeline Kanban Board</strong>
-                    <span>Visual stage columns: New, Contacted, Booked, Cancelled</span>
+                  <div className="quick-action-icon">
+                    <KanbanIcon size={18} />
                   </div>
-                  <span className="quick-action-arrow">➔</span>
+                  <div className="quick-action-content">
+                    <strong>Pipeline Kanban</strong>
+                    <span>Track booking stages visually</span>
+                  </div>
+                  <ArrowRightIcon size={15} className="quick-action-arrow" />
                 </div>
 
                 <div className="quick-action-card" onClick={() => setActiveTab("tours")}>
-                  <div className="quick-action-icon">📦</div>
-                  <div className="quick-action-content">
-                    <strong>Pilgrimage Packages ({packagesList.length})</strong>
-                    <span>Manage pricing, stay inclusions & itineraries</span>
+                  <div className="quick-action-icon">
+                    <PackageIcon size={18} />
                   </div>
-                  <span className="quick-action-arrow">➔</span>
+                  <div className="quick-action-content">
+                    <strong>Tour Packages ({packagesList.length})</strong>
+                    <span>Manage pricing & inclusions</span>
+                  </div>
+                  <ArrowRightIcon size={15} className="quick-action-arrow" />
                 </div>
 
                 <div
                   className="quick-action-card"
                   onClick={() => {
                     const ok = downloadLeadsCsv(leads);
-                    if (ok) showToast("📥 Leads CSV downloaded successfully!");
+                    if (ok) showToast("Leads CSV downloaded successfully.");
+                    else showToast("No leads available to export.");
                   }}
                 >
-                  <div className="quick-action-icon">📥</div>
-                  <div className="quick-action-content">
-                    <strong>Export Devotees Sheet</strong>
-                    <span>Download complete enquiries CSV for Excel & Sheets</span>
+                  <div className="quick-action-icon">
+                    <DownloadIcon size={18} />
                   </div>
-                  <span className="quick-action-arrow">➔</span>
+                  <div className="quick-action-content">
+                    <strong>Export Leads Sheet</strong>
+                    <span>Download CSV for Excel</span>
+                  </div>
+                  <ArrowRightIcon size={15} className="quick-action-arrow" />
                 </div>
               </div>
 
@@ -698,8 +769,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 <div className="overview-card-block">
                   <div className="overview-card-block-header">
                     <div>
-                      <h4>🛕 Pilgrimage Destination Demand (Click to Filter)</h4>
-                      <p>Top sacred destinations requested by devotees</p>
+                      <h4>Pilgrimage Destination Demand</h4>
+                      <p>Select any destination below to filter matching enquiries</p>
                     </div>
                     <button
                       className="btn-link-action"
@@ -708,7 +779,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         setActiveTab("leads");
                       }}
                     >
-                      View All ({uniqueDestinations.length}) ➔
+                      View All ({uniqueDestinations.length}) <ArrowRightIcon size={12} />
                     </button>
                   </div>
 
@@ -732,16 +803,17 @@ export default function CrmDashboard({ onSwitchToChat }) {
                               setFilterStatus("all");
                               setActiveTab("leads");
                             }}
-                            title={`Filter ${d.toUpperCase()} enquiries`}
                           >
                             <div className="dest-pill-left">
                               <span className="dest-symbol">{getDhamIcon(d)}</span>
                               <strong className="dest-name">{d.toUpperCase()}</strong>
                             </div>
                             <div className="dest-pill-right">
-                              <span className="dest-count-tag">{count} enquiries</span>
+                              <span className="dest-count-tag">
+                                {count} {count === 1 ? "enquiry" : "enquiries"}
+                              </span>
                               <span className="dest-pct">{percent}%</span>
-                              <span className="dest-arrow">➔</span>
+                              <ArrowRightIcon size={12} className="dest-arrow" />
                             </div>
                           </div>
                         );
@@ -754,11 +826,11 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 <div className="overview-card-block">
                   <div className="overview-card-block-header">
                     <div>
-                      <h4>📊 Lead Conversion Funnel</h4>
+                      <h4>Lead Conversion Funnel</h4>
                       <p>Pipeline progression from enquiry to confirmed booking</p>
                     </div>
                     <button className="btn-link-action" onClick={() => setActiveTab("pipeline")}>
-                      View Kanban ➔
+                      Open Kanban <ArrowRightIcon size={12} />
                     </button>
                   </div>
 
@@ -770,7 +842,6 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         setFilterStatus("all");
                         setActiveTab("leads");
                       }}
-                      title="Click to view all captured leads"
                     >
                       <div className="funnel-stage-header">
                         <span>1. Total Captured Devotees</span>
@@ -788,7 +859,6 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         setFilterStatus("contacted");
                         setActiveTab("leads");
                       }}
-                      title="Click to filter contacted devotees"
                     >
                       <div className="funnel-stage-header">
                         <span>2. Devotees In Discussion</span>
@@ -816,7 +886,6 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         setFilterStatus("booked");
                         setActiveTab("leads");
                       }}
-                      title="Click to filter confirmed bookings"
                     >
                       <div className="funnel-stage-header">
                         <span>3. Confirmed Bookings</span>
@@ -840,39 +909,23 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 </div>
               </div>
 
-              {/* RECENT LEADS QUICK TABLE (Now Clickable Row) */}
+              {/* RECENT LEADS QUICK TABLE */}
               <div className="crm-table-card">
-                <div
-                  style={{
-                    padding: "16px 20px",
-                    borderBottom: "1px solid var(--crm-border)",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    background: "#FAF8F6",
-                  }}
-                >
+                <div className="crm-table-card-header">
                   <div>
-                    <strong style={{ fontSize: "0.96rem" }}>Recent Devotee Enquiries</strong>
-                    <p
-                      style={{
-                        margin: "2px 0 0 0",
-                        fontSize: "0.78rem",
-                        color: "var(--crm-text-muted)",
-                      }}
-                    >
-                      Click any row to inspect devotee details and manage status
-                    </p>
+                    <strong>Recent Devotee Enquiries</strong>
+                    <p>Select any row to inspect details and update status</p>
                   </div>
                   <button
                     className="btn-secondary"
-                    style={{ padding: "6px 14px", fontSize: "0.8rem" }}
+                    style={{ height: "32px", padding: "0 12px", fontSize: "0.78rem" }}
                     onClick={() => setActiveTab("leads")}
                   >
-                    View All Leads ➔
+                    <span>View All Leads</span>
+                    <ArrowRightIcon size={13} />
                   </button>
                 </div>
-                <table className="pro-table">
+                <table className="pro-table compact-table">
                   <thead>
                     <tr>
                       <th>Devotee Name</th>
@@ -889,11 +942,10 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         key={l.id}
                         className="clickable-row"
                         onClick={() => setInspectingLead(l)}
-                        title="Click to open devotee inspector"
                       >
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                            <span style={{ fontSize: "16px" }}>{getDhamIcon(l.destination)}</span>
+                            <span style={{ fontSize: "15px" }}>{getDhamIcon(l.destination)}</span>
                             <strong>{l.name || "Devotee"}</strong>
                           </div>
                         </td>
@@ -905,17 +957,25 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         </td>
                         <td>{l.travellers || "—"}</td>
                         <td>
-                          <span className={`status-pill ${l.status || "new"}`}>
+                          <span className={`status-pill static ${l.status || "new"}`}>
                             {STATUS_CONFIG[l.status || "new"]?.label}
                           </span>
                         </td>
                         <td onClick={(e) => e.stopPropagation()}>
                           <button className="btn-whatsapp" onClick={() => setShowWaModal(l)}>
-                            📱 WhatsApp
+                            <WhatsAppIcon size={13} />
+                            <span>WhatsApp</span>
                           </button>
                         </td>
                       </tr>
                     ))}
+                    {leads.length === 0 && (
+                      <tr>
+                        <td colSpan="6" className="empty-table-cell">
+                          No devotee enquiries yet. Click "New Lead" or test the public chatbot to capture enquiries.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -928,11 +988,13 @@ export default function CrmDashboard({ onSwitchToChat }) {
               {/* TOOLBAR */}
               <div className="crm-data-toolbar">
                 <div className="toolbar-search-box">
-                  <span className="toolbar-search-icon">🔍</span>
+                  <span className="toolbar-search-icon">
+                    <SearchIcon size={15} />
+                  </span>
                   <input
                     className="toolbar-search-input"
                     type="text"
-                    placeholder="Search by name, phone, destination, remarks..."
+                    placeholder="Search by name, phone, destination, notes..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -945,10 +1007,10 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     onChange={(e) => setFilterStatus(e.target.value)}
                   >
                     <option value="all">All Statuses ({leads.length})</option>
-                    <option value="new">🟡 New ({stats.new || 0})</option>
-                    <option value="contacted">🔵 Contacted ({stats.contacted || 0})</option>
-                    <option value="booked">🟢 Booked ({stats.booked || 0})</option>
-                    <option value="cancelled">🔴 Cancelled ({stats.cancelled || 0})</option>
+                    <option value="new">New Lead ({stats.new || 0})</option>
+                    <option value="contacted">Contacted ({stats.contacted || 0})</option>
+                    <option value="booked">Booked ({stats.booked || 0})</option>
+                    <option value="cancelled">Cancelled ({stats.cancelled || 0})</option>
                   </select>
 
                   <select
@@ -966,17 +1028,17 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
               {/* DATA TABLE */}
               <div className="crm-table-card">
-                <table className="pro-table">
+                <table className="pro-table leads-table">
                   <thead>
                     <tr>
-                      <th>Devotee Details</th>
-                      <th>Contact Info</th>
+                      <th>Devotee</th>
+                      <th>Phone</th>
                       <th>Destination</th>
-                      <th>Travellers & Date</th>
-                      <th>Pipeline Status</th>
+                      <th>Group & Date</th>
+                      <th>Status</th>
                       <th>Internal Notes</th>
-                      <th>Enquiry Timestamp</th>
-                      <th>Actions</th>
+                      <th>Captured</th>
+                      <th style={{ textAlign: "right" }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -985,19 +1047,19 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         <td>
                           <div className="lead-cell-name" onClick={() => setInspectingLead(lead)}>
                             <strong>{lead.name || "Unnamed Devotee"}</strong>
-                            <span className="lead-cell-sub">ID: #{lead.id.slice(0, 6)}</span>
+                            <span className="lead-cell-sub">{formatLeadRef(lead.id)}</span>
                           </div>
                         </td>
                         <td>
                           <span className="phone-tag">{lead.phone || "—"}</span>
                         </td>
                         <td>
-                          <span className="dest-pill">{lead.destination || "Pilgrimage Yatra"}</span>
+                          <span className="dest-pill">{lead.destination || "Yatra"}</span>
                         </td>
                         <td>
-                          <div style={{ fontSize: "0.82rem" }}>
-                            <strong>{lead.travellers ? `${lead.travellers} travellers` : "—"}</strong>
-                            <div style={{ color: "var(--crm-text-muted)", fontSize: "0.75rem" }}>
+                          <div style={{ fontSize: "0.82rem", whiteSpace: "nowrap" }}>
+                            <strong>{lead.travellers ? `${lead.travellers} pax` : "—"}</strong>
+                            <div style={{ color: "var(--crm-text-muted)", fontSize: "0.74rem" }}>
                               {lead.preferred_date || "Open dates"}
                             </div>
                           </div>
@@ -1008,10 +1070,10 @@ export default function CrmDashboard({ onSwitchToChat }) {
                             value={lead.status || "new"}
                             onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
                           >
-                            <option value="new">🟡 New</option>
-                            <option value="contacted">🔵 Contacted</option>
-                            <option value="booked">🟢 Booked</option>
-                            <option value="cancelled">🔴 Cancelled</option>
+                            <option value="new">New Lead</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="booked">Booked</option>
+                            <option value="cancelled">Cancelled</option>
                           </select>
                         </td>
                         <td>
@@ -1019,22 +1081,24 @@ export default function CrmDashboard({ onSwitchToChat }) {
                             type="text"
                             className="notes-input"
                             value={lead.notes || ""}
-                            placeholder="Add notes..."
+                            title={lead.notes || ""}
+                            placeholder="Add note..."
                             onChange={(e) => handleUpdateNotes(lead.id, e.target.value)}
                           />
                         </td>
-                        <td style={{ fontSize: "0.76rem", color: "var(--crm-text-muted)" }}>
+                        <td style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)", whiteSpace: "nowrap" }}>
                           {formatDate(lead.created_at)}
                         </td>
                         <td>
                           <div className="table-actions">
                             {lead.phone && (
                               <button
-                                className="btn-whatsapp"
+                                className="btn-whatsapp compact"
                                 onClick={() => setShowWaModal(lead)}
                                 title="Send WhatsApp Message"
                               >
-                                📱 WA
+                                <WhatsAppIcon size={13} />
+                                <span>WA</span>
                               </button>
                             )}
                             <button
@@ -1042,14 +1106,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
                               onClick={() => setInspectingLead(lead)}
                               title="Inspect Full Details"
                             >
-                              🔍
+                              <SearchIcon size={14} />
                             </button>
                             <button
                               className="btn-icon-soft danger"
                               onClick={() => setConfirmDeleteId(lead.id)}
                               title="Delete Lead"
                             >
-                              🗑️
+                              <TrashIcon size={14} />
                             </button>
                           </div>
                         </td>
@@ -1057,8 +1121,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     ))}
                     {filteredLeads.length === 0 && (
                       <tr>
-                        <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "var(--crm-text-muted)" }}>
-                          🕉️ No devotee leads found. Click "+ New Lead" to record a new enquiry.
+                        <td colSpan="8" className="empty-table-cell">
+                          No devotee leads match your filter. Click "+ New Lead" to record a new enquiry.
                         </td>
                       </tr>
                     )}
@@ -1081,45 +1145,56 @@ export default function CrmDashboard({ onSwitchToChat }) {
                     </div>
 
                     <div className="kanban-cards-list">
-                      {colLeads.map((lead) => (
-                        <div key={lead.id} className="kanban-card" onClick={() => setInspectingLead(lead)}>
-                          <div className="kanban-card-top">
-                            <strong>{lead.name || "Unnamed"}</strong>
-                            <span className="dest-pill">{lead.destination || "Yatra"}</span>
-                          </div>
-                          <div className="kanban-card-phone">📞 {lead.phone || "No phone"}</div>
-                          <div className="kanban-card-details">
-                            <span>👥 {lead.travellers || "—"}</span>
-                            <span>•</span>
-                            <span>📅 {lead.preferred_date || "Open dates"}</span>
-                          </div>
-                          {lead.notes && (
-                            <div style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)", fontStyle: "italic" }}>
-                              "{lead.notes}"
-                            </div>
-                          )}
-                          <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              className="btn-whatsapp"
-                              style={{ padding: "4px 8px", fontSize: "0.72rem" }}
-                              onClick={() => setShowWaModal(lead)}
-                            >
-                              📱 WA
-                            </button>
-                            <select
-                              className={`status-pill ${lead.status || "new"}`}
-                              style={{ fontSize: "0.74rem", padding: "2px 6px" }}
-                              value={lead.status || "new"}
-                              onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
-                            >
-                              <option value="new">➔ New</option>
-                              <option value="contacted">➔ Contacted</option>
-                              <option value="booked">➔ Booked</option>
-                              <option value="cancelled">➔ Cancelled</option>
-                            </select>
-                          </div>
+                      {colLeads.length === 0 ? (
+                        <div className="kanban-empty-state">
+                          No {config.label.toLowerCase()} enquiries
                         </div>
-                      ))}
+                      ) : (
+                        colLeads.map((lead) => (
+                          <div key={lead.id} className="kanban-card" onClick={() => setInspectingLead(lead)}>
+                            <div className="kanban-card-top">
+                              <strong>{lead.name || "Unnamed"}</strong>
+                              <span className="dest-pill">{lead.destination || "Yatra"}</span>
+                            </div>
+                            <div className="kanban-card-phone">
+                              <PhoneIcon size={12} />
+                              <span>{lead.phone || "No phone"}</span>
+                            </div>
+                            <div className="kanban-card-details">
+                              <span>
+                                <UsersIcon size={12} /> {lead.travellers || "—"} pax
+                              </span>
+                              <span>·</span>
+                              <span>
+                                <CalendarIcon size={12} /> {lead.preferred_date || "Open dates"}
+                              </span>
+                            </div>
+                            {lead.notes && (
+                              <div className="kanban-card-note">"{lead.notes}"</div>
+                            )}
+                            <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                className="btn-whatsapp compact"
+                                onClick={() => setShowWaModal(lead)}
+                              >
+                                <WhatsAppIcon size={12} />
+                                <span>WA</span>
+                              </button>
+                              <select
+                                className={`status-pill ${lead.status || "new"}`}
+                                style={{ height: "26px", fontSize: "0.73rem", padding: "0 8px" }}
+                                value={lead.status || "new"}
+                                onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
+                              >
+                                <option value="new">New Lead</option>
+                                <option value="contacted">Contacted</option>
+                                <option value="booked">Booked</option>
+                                <option value="cancelled">Cancelled</option>
+                              </select>
+                            </div>
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 );
@@ -1132,29 +1207,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
             <div className="tours-catalog-wrapper">
               <div className="tours-catalog-toolbar">
                 <div className="tours-toolbar-left">
-                  <h3>Pilgrimage Packages Catalog</h3>
                   <span className="tours-count-badge">{packagesList.length} Active Packages</span>
+                  <span className="tours-sync-subtext">
+                    Changes made here sync immediately with the Public AI Chatbot
+                  </span>
                 </div>
-                <div>
-                  <button
-                    className="btn-primary"
-                    onClick={() => {
-                      setTourForm({
-                        id: "",
-                        name: "",
-                        hindi: "",
-                        days: "3 Days · 2 Nights",
-                        price: "₹7,999",
-                        from: "Delhi",
-                        icon: "ॐ",
-                        inclusions: "Hotel Stay, Satvik Meals, AC Cab, VIP Darshan Assist",
-                      });
-                      setShowTourModal(true);
-                    }}
-                  >
-                    + Add New Package
-                  </button>
-                </div>
+                <span className="tour-status-tag">
+                  <i /> Live Sync Active
+                </span>
               </div>
 
               <div className="tours-grid">
@@ -1171,14 +1231,15 @@ export default function CrmDashboard({ onSwitchToChat }) {
                           onClick={() => handleOpenEditTour(tour)}
                           title="Edit Package"
                         >
-                          ✏️ Edit
+                          <EditIcon size={13} />
+                          <span>Edit</span>
                         </button>
                         <button
                           className="btn-card-delete"
                           onClick={() => setConfirmDeleteTourId(tour.id)}
                           title="Delete Package"
                         >
-                          🗑️
+                          <TrashIcon size={13} />
                         </button>
                       </div>
                     </div>
@@ -1188,9 +1249,15 @@ export default function CrmDashboard({ onSwitchToChat }) {
                       {tour.hindi && <span className="tour-card-hindi">{tour.hindi}</span>}
                     </div>
 
-                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", fontSize: "0.78rem" }}>
-                      <span className="inclusion-pill">⏱️ {tour.days}</span>
-                      {tour.from && <span className="inclusion-pill">📍 {tour.from}</span>}
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <span className="inclusion-pill meta">
+                        <ClockIcon size={12} /> {tour.days}
+                      </span>
+                      {tour.from && (
+                        <span className="inclusion-pill meta">
+                          <MapPinIcon size={12} /> {tour.from}
+                        </span>
+                      )}
                     </div>
 
                     <div className="tour-inclusions-list">
@@ -1211,7 +1278,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                       </div>
                       <button
                         className="btn-secondary"
-                        style={{ height: "34px", fontSize: "0.78rem" }}
+                        style={{ height: "34px", padding: "0 12px", fontSize: "0.78rem" }}
                         onClick={() => handleOpenEditTour(tour)}
                       >
                         Modify Rates
@@ -1244,14 +1311,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
             className={`mobile-bar-item ${activeTab === "overview" ? "active" : ""}`}
             onClick={() => setActiveTab("overview")}
           >
-            <span className="mobile-bar-icon">📊</span>
+            <OverviewIcon size={18} />
             <span className="mobile-bar-label">Overview</span>
           </button>
           <button
             className={`mobile-bar-item ${activeTab === "leads" ? "active" : ""}`}
             onClick={() => setActiveTab("leads")}
           >
-            <span className="mobile-bar-icon">👥</span>
+            <UsersIcon size={18} />
             <span className="mobile-bar-label">Leads</span>
             {leads.length > 0 && <span className="mobile-bar-badge">{leads.length}</span>}
           </button>
@@ -1259,7 +1326,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
             className={`mobile-bar-item ${activeTab === "pipeline" ? "active" : ""}`}
             onClick={() => setActiveTab("pipeline")}
           >
-            <span className="mobile-bar-icon">📌</span>
+            <KanbanIcon size={18} />
             <span className="mobile-bar-label">Pipeline</span>
             {stats.new > 0 && <span className="mobile-bar-badge dot" />}
           </button>
@@ -1267,14 +1334,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
             className={`mobile-bar-item ${activeTab === "tours" ? "active" : ""}`}
             onClick={() => setActiveTab("tours")}
           >
-            <span className="mobile-bar-icon">📦</span>
+            <PackageIcon size={18} />
             <span className="mobile-bar-label">Packages</span>
           </button>
           <button
             className={`mobile-bar-item ${activeTab === "settings" ? "active" : ""}`}
             onClick={() => setActiveTab("settings")}
           >
-            <span className="mobile-bar-icon">⚙️</span>
+            <SettingsIcon size={18} />
             <span className="mobile-bar-label">Settings</span>
           </button>
         </nav>
@@ -1285,7 +1352,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
         <div className="drawer-backdrop" onClick={() => setShowTourModal(false)}>
           <div className="crm-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
-              <h3>{tourForm.id ? "✏️ Edit Pilgrimage Package" : "+ Add New Pilgrimage Package"}</h3>
+              <h3>{tourForm.id ? "Edit Pilgrimage Package" : "Add New Pilgrimage Package"}</h3>
               <button className="btn-icon-soft" onClick={() => setShowTourModal(false)}>✕</button>
             </div>
             <form onSubmit={handleSaveTourSubmit}>
@@ -1390,7 +1457,9 @@ export default function CrmDashboard({ onSwitchToChat }) {
               <button className="btn-icon-soft" onClick={() => setConfirmDeleteTourId(null)}>✕</button>
             </div>
             <div className="crm-modal-body">
-              <p style={{ margin: 0 }}>Are you sure you want to delete this pilgrimage package from the catalog? This action cannot be undone.</p>
+              <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.55 }}>
+                Are you sure you want to delete this pilgrimage package from the catalog? This action cannot be undone.
+              </p>
             </div>
             <div className="crm-modal-footer">
               <button className="btn-secondary" onClick={() => setConfirmDeleteTourId(null)}>Cancel</button>
@@ -1413,7 +1482,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
             <div className="drawer-header">
               <div className="drawer-title">
                 <strong>{inspectingLead.name || "Devotee"}</strong>
-                <span>Lead ID: #{inspectingLead.id}</span>
+                <span>Reference: {formatLeadRef(inspectingLead.id)}</span>
               </div>
               <button className="btn-icon-soft" onClick={() => setInspectingLead(null)}>✕</button>
             </div>
@@ -1445,14 +1514,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 <span className="drawer-section-title">Pipeline Stage</span>
                 <select
                   className={`status-pill ${inspectingLead.status || "new"}`}
-                  style={{ width: "fit-content", fontSize: "0.88rem", padding: "6px 14px" }}
+                  style={{ width: "fit-content", height: "34px", fontSize: "0.86rem", padding: "0 14px" }}
                   value={inspectingLead.status || "new"}
                   onChange={(e) => handleUpdateStatus(inspectingLead.id, e.target.value)}
                 >
-                  <option value="new">🟡 New Lead</option>
-                  <option value="contacted">🔵 In Talks / Contacted</option>
-                  <option value="booked">🟢 Confirmed Booked</option>
-                  <option value="cancelled">🔴 Cancelled</option>
+                  <option value="new">New Lead</option>
+                  <option value="contacted">In Discussion / Contacted</option>
+                  <option value="booked">Confirmed Booked</option>
+                  <option value="cancelled">Cancelled</option>
                 </select>
               </div>
 
@@ -1469,7 +1538,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
               <div className="drawer-section">
                 <span className="drawer-section-title">Timeline & Timestamp</span>
-                <div style={{ fontSize: "0.8rem", color: "var(--crm-text-muted)" }}>
+                <div style={{ fontSize: "0.82rem", color: "var(--crm-text-muted)" }}>
                   Captured On: {formatDate(inspectingLead.created_at)}
                 </div>
               </div>
@@ -1477,19 +1546,22 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
             <div className="drawer-footer">
               <button
-                className="btn-icon-soft danger"
+                className="btn-danger-outline"
                 onClick={() => {
                   setConfirmDeleteId(inspectingLead.id);
                 }}
               >
-                Delete Lead
+                <TrashIcon size={14} />
+                <span>Delete Lead</span>
               </button>
               {inspectingLead.phone && (
                 <button
                   className="btn-whatsapp"
+                  style={{ height: "36px", padding: "0 14px", fontSize: "0.82rem" }}
                   onClick={() => setShowWaModal(inspectingLead)}
                 >
-                  📱 Send WhatsApp Message
+                  <WhatsAppIcon size={15} />
+                  <span>Send WhatsApp</span>
                 </button>
               )}
             </div>
@@ -1502,7 +1574,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
         <div className="drawer-backdrop" onClick={() => setShowAddLeadModal(false)}>
           <div className="crm-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
-              <h3>+ Register New Devotee Lead</h3>
+              <h3>Register New Devotee Lead</h3>
               <button className="btn-icon-soft" onClick={() => setShowAddLeadModal(false)}>✕</button>
             </div>
             <form onSubmit={handleCreateLead}>
@@ -1589,7 +1661,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
         <div className="drawer-backdrop" onClick={() => setShowWaModal(null)}>
           <div className="crm-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
-              <h3>📱 Devotional WhatsApp Templates</h3>
+              <h3>Devotional WhatsApp Templates</h3>
               <button className="btn-icon-soft" onClick={() => setShowWaModal(null)}>✕</button>
             </div>
             <div className="crm-modal-body">
@@ -1599,17 +1671,17 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
               <div className="wa-templates-grid">
                 <div className="wa-template-card" onClick={() => sendWhatsApp(showWaModal, "welcome")}>
-                  <strong>1. Welcome & Initial Follow-up 🙏</strong>
+                  <strong>1. Welcome & Initial Follow-up</strong>
                   <p>"Namaste {showWaModal.name} ji 🙏 Thank you for your enquiry regarding {showWaModal.destination}..."</p>
                 </div>
 
                 <div className="wa-template-card" onClick={() => sendWhatsApp(showWaModal, "quote")}>
-                  <strong>2. Package Details & Itinerary Offer 📦</strong>
+                  <strong>2. Package Details & Itinerary Offer</strong>
                   <p>"Jai Shri Ram {showWaModal.name} ji 🙏 {showWaModal.destination} package includes transport, hotel stay & darshan assistance..."</p>
                 </div>
 
                 <div className="wa-template-card" onClick={() => sendWhatsApp(showWaModal, "booked")}>
-                  <strong>3. Final Booking & Seat Confirmation 🟢</strong>
+                  <strong>3. Final Booking & Seat Confirmation</strong>
                   <p>"Namaste {showWaModal.name} ji 🙏 Your {showWaModal.destination} booking itinerary is ready. Please confirm details..."</p>
                 </div>
               </div>
@@ -1630,7 +1702,9 @@ export default function CrmDashboard({ onSwitchToChat }) {
               <button className="btn-icon-soft" onClick={() => setConfirmDeleteId(null)}>✕</button>
             </div>
             <div className="crm-modal-body">
-              <p style={{ margin: 0 }}>Are you sure you want to delete this devotee lead? This action cannot be undone.</p>
+              <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.55 }}>
+                Are you sure you want to delete this devotee lead? This action cannot be undone.
+              </p>
             </div>
             <div className="crm-modal-footer">
               <button className="btn-secondary" onClick={() => setConfirmDeleteId(null)}>Cancel</button>

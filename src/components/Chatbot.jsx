@@ -3,17 +3,11 @@ import { askYatraAi } from "../services/aiService";
 import { extractLeadFromChat } from "../services/leadExtractor";
 import { createLead } from "../services/databaseService";
 import { fetchPackages } from "../services/packageService";
+import { UserIcon, TrashIcon } from "./Icons";
 import "./Chatbot.css";
 
-const POPULAR_TOURS = [
-  { id: "ayodhya", name: "Ayodhya Dham", hindi: "Ram Lalla Darshan", days: "2 Din · 1 Raat", price: "₹3,999", from: "Delhi se", icon: "ॐ" },
-  { id: "vaishno", name: "Mata Vaishno Devi", hindi: "Katra Dham", days: "4 Din · 3 Raat", price: "₹8,499", from: "Delhi se", icon: "🌸" },
-  { id: "chardham", name: "Char Dham Yatra", hindi: "Himalaya Darshan", days: "10 Din · 9 Raat", price: "₹24,999", from: "Haridwar se", icon: "🏔️" },
-  { id: "tirupati", name: "Tirupati Balaji", hindi: "Venkateswara Swamy", days: "3 Din · 2 Raat", price: "₹9,999", from: "Chennai se", icon: "✨" },
-];
-
 function formatTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 function FormattedText({ text }) {
@@ -80,6 +74,13 @@ export default function Chatbot({ onSelectPackage }) {
   // Try to extract & save lead after every user message
   const tryCaptureLead = async (allMessages) => {
     if (leadSaved) return;
+    try {
+      const botRaw = localStorage.getItem("yatra_bot_settings");
+      if (botRaw) {
+        const parsed = JSON.parse(botRaw);
+        if (parsed.autoExtract === false) return;
+      }
+    } catch {}
 
     try {
       const extracted = await extractLeadFromChat(allMessages);
@@ -175,9 +176,7 @@ export default function Chatbot({ onSelectPackage }) {
 
         <div className="yatra-chat-actions">
           <button className="yatra-btn-icon" onClick={clearChat} title="Clear Chat">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-            </svg>
+            <TrashIcon size={17} />
           </button>
         </div>
       </div>
@@ -186,7 +185,9 @@ export default function Chatbot({ onSelectPackage }) {
       <div className="yatra-chat-body" ref={bodyRef}>
         {messages.map((msg) => (
           <div key={msg.id || msg.time} className={`yatra-msg-row ${msg.type}`}>
-            <div className="yatra-msg-avatar">{msg.type === "bot" ? "ॐ" : "👤"}</div>
+            <div className="yatra-msg-avatar">
+              {msg.type === "bot" ? "ॐ" : <UserIcon size={16} />}
+            </div>
             <div className="yatra-msg-content">
               <div className="yatra-bubble">
                 <FormattedText text={msg.text} />
@@ -229,7 +230,17 @@ export default function Chatbot({ onSelectPackage }) {
       {/* CHIPS */}
       <div className="yatra-chips-container">
         {chips.map((chip, idx) => (
-          <button key={idx} className="yatra-chip" onClick={() => handleSend(chip)}>{chip}</button>
+          <button
+            key={idx}
+            type="button"
+            className="yatra-chip"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleSend(chip);
+            }}
+          >
+            {chip}
+          </button>
         ))}
       </div>
 
@@ -241,7 +252,7 @@ export default function Chatbot({ onSelectPackage }) {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Apna sawaal poochiye (jaise Kedarnath yatra, Ayodhya aarti)..."
+            placeholder="Kedarnath, Ayodhya ya darshan ke baare mein poochiye..."
             aria-label="Ask Yatra Saathi"
           />
           <button type="submit" className="yatra-send-btn" disabled={!input.trim() || loading} aria-label="Send message">

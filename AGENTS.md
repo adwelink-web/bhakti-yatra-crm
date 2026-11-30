@@ -20,6 +20,8 @@ It has two cleanly separated routes (`src/App.jsx`):
   - Runs automatic background lead extraction (`tryCaptureLead`) on user messages.
 - **`PinLock.jsx` / `PinLock.css`**:
   - 4-digit numeric PIN lock screen protecting `/admin`.
+- **`Icons.jsx`**:
+  - Unified zero-dependency inline vector SVG icon library used across Chatbot, PinLock, CRM Dashboard, and Settings.
 - **`CrmDashboard.jsx` / `CrmDashboard.css` / `ToursCatalog.css`**:
   - **All CRM UI text, labels, tables, modals, and toasts are strictly in professional English.**
   - **5 Tabs**:

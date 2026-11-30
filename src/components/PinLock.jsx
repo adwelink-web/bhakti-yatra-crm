@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { ShieldIcon, UnlockIcon } from "./Icons";
 import "./PinLock.css";
 
 function getAdminPin() {
@@ -63,7 +64,7 @@ export default function PinLock({ onUnlock, onCancel }) {
       <div className="pin-card-box">
         <div className="pin-brand-icon">ॐ</div>
         <h2>Yatra Saathi CRM</h2>
-        <p>Enter your 4-digit security PIN to access the Admin CRM Dashboard</p>
+        <p>Enter your 4-digit security PIN to unlock the organiser CRM</p>
 
         <form className="pin-form" onSubmit={handleSubmit}>
           <div className="pin-boxes-row">
@@ -87,7 +88,8 @@ export default function PinLock({ onUnlock, onCancel }) {
           {error && <div className="pin-error-badge">{error}</div>}
 
           <button type="submit" className="pin-unlock-btn">
-            Unlock Dashboard 🔓
+            <UnlockIcon size={17} />
+            <span>Unlock Dashboard</span>
           </button>
 
           <button type="button" className="pin-back-link" onClick={onCancel}>
@@ -96,7 +98,8 @@ export default function PinLock({ onUnlock, onCancel }) {
         </form>
 
         <div className="pin-hint-tag">
-          Default Access PIN: <strong>1234</strong>
+          <ShieldIcon size={13} />
+          <span>Protected Organiser Workspace</span>
         </div>
       </div>
     </div>

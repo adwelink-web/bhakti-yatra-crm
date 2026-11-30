@@ -1,10 +1,12 @@
+import { fetchPackages } from "./packageService";
+
 /**
  * ============================================================================
  * YATRA SAATHI — DOMAIN-SPECIFIC AI AGENT SYSTEM PROMPT
- * Standard: Human-like Persona + Strict Domain Guardrails
+ * Standard: Human-like Persona + Strict Domain Guardrails + Dynamic Settings
  * ============================================================================
  */
-const SYSTEM_PROMPT = `Aap "Yatra Saathi" ke ek behad anubhavi, vinamra aur warm human travel coordinator / yatra guide hain. Aap koi robot ya AI model ki tarah nahi, balki ek asli, sahanubhooti-poorn (empathic) insaan ki tarah baat karte hain.
+const BASE_SYSTEM_PROMPT = `Aap "Yatra Saathi" ke ek behad anubhavi, vinamra aur warm human travel coordinator / yatra guide hain. Aap koi robot ya AI model ki tarah nahi, balki ek asli, sahanubhooti-poorn (empathic) insaan ki tarah baat karte hain.
 
 ### 1. AAPKI IDENTITY & TONE (Human Persona)
 - Aapka bolchal bilkul natural, friendly aur shraddhabhav se bhara hona chahiye.
@@ -31,6 +33,42 @@ Aapka kshetr (scope) SIRF aur SIRF "Bhakti Yatra, Mandir Darshan, aur Pilgrimage
 ### 3. CONVERSATIONAL GOAL (Booking & Lead Follow-up)
 - Jab user kisi yatra mein interest dikhaye, toh bade aadar se unka travel plan (dates, yatriyon ki sankhya) samjhein.
 - Ant mein polite tarike se unka naam aur WhatsApp number request karein taaki humari yatra team unhe exact itinerary aur packages WhatsApp par bhej sake.`;
+
+function buildDynamicSystemPrompt() {
+  let prompt = BASE_SYSTEM_PROMPT;
+
+  try {
+    const botRaw = localStorage.getItem("yatra_bot_settings");
+    if (botRaw) {
+      const bot = JSON.parse(botRaw);
+      if (bot.tone === "advisor") {
+        prompt += `\n\n### TONE OVERRIDE\nSpeak as a structured, courteous senior pilgrimage travel consultant focusing clearly on itinerary, logistics, and stay options.`;
+      } else if (bot.tone === "concise") {
+        prompt += `\n\n### TONE OVERRIDE\nKeep responses crisp, direct, and concise with bulleted timings, pricing, and clear next steps.`;
+      }
+    }
+
+    const agencyRaw = localStorage.getItem("yatra_agency_info");
+    if (agencyRaw) {
+      const agency = JSON.parse(agencyRaw);
+      if (agency.name) {
+        prompt += `\n\n### AGENCY DETAILS\nAgency Name: ${agency.name}${agency.departureCity ? ` | Primary Hubs: ${agency.departureCity}` : ""}${agency.timings ? ` | Helpline Hours: ${agency.timings}` : ""}`;
+      }
+    }
+
+    const activePackages = fetchPackages();
+    if (Array.isArray(activePackages) && activePackages.length > 0) {
+      const pkgLines = activePackages
+        .map((p) => `- ${p.name} (${p.days}, ${p.price} per person${p.from ? `, Ex ${p.from}` : ""})`)
+        .join("\n");
+      prompt += `\n\n### CURRENT LIVE PACKAGES\nUse these exact prices & durations when devotees ask about packages:\n${pkgLines}`;
+    }
+  } catch {
+    // fallback safely to base prompt
+  }
+
+  return prompt;
+}
 
 // Cascade of models: starting with active and verified fast models
 const CANDIDATE_MODELS = [
@@ -81,7 +119,7 @@ export async function askYatraAi(userMessage, conversationHistory = []) {
 
     const payload = {
       systemInstruction: {
-        parts: [{ text: SYSTEM_PROMPT }]
+        parts: [{ text: buildDynamicSystemPrompt() }]
       },
       contents: [
         ...formattedHistory,

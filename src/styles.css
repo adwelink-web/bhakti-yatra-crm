@@ -11,6 +11,12 @@ html, body {
   background-color: #F8F4EE;
   color: #1E1B18;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+input, select, textarea, button {
+  font-family: inherit;
 }
 
 .chat-app-root {

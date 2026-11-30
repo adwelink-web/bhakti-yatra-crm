@@ -4,8 +4,9 @@
 
 .settings-page-wrapper {
   max-width: 1060px;
+  width: 100%;
   margin: 0 auto;
-  padding: 8px 12px 60px 12px;
+  padding: 4px 0 48px 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -25,11 +26,18 @@
 }
 
 .settings-header-info h2 {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: var(--crm-text);
   margin: 0 0 4px 0;
   letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-title-icon {
+  color: var(--crm-primary);
 }
 
 .settings-header-info p {
@@ -50,7 +58,7 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   transition: all 0.15s ease;
   white-space: nowrap;
 }
@@ -71,16 +79,22 @@
 }
 
 .settings-nav-pill {
-  padding: 7px 16px;
+  height: 36px;
+  padding: 0 15px;
   background: #FFFFFF;
   border: 1px solid var(--crm-border);
-  border-radius: 24px;
+  border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--crm-text-secondary);
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .settings-nav-pill:hover {
@@ -131,11 +145,11 @@
   height: 38px;
   background: #FFFFFF;
   border: 1px solid var(--crm-border);
-  border-radius: 8px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  color: var(--crm-primary);
   flex-shrink: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
@@ -212,9 +226,10 @@
 
 .textarea-pro {
   height: auto;
+  min-height: 98px;
   padding: 10px 12px;
   resize: vertical;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .settings-pin-helper {
@@ -241,15 +256,21 @@
 
 /* Feature Toggle Card */
 .feature-toggle-card {
-  height: 40px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
+  padding: 6px 12px;
   background: #FDFBF8;
   border: 1px solid var(--crm-border);
   border-radius: 8px;
   box-sizing: border-box;
+}
+
+.feature-toggle-card strong {
+  font-size: 0.82rem;
+  color: var(--crm-text);
+  display: block;
 }
 
 .feature-toggle-card small {
@@ -263,13 +284,23 @@
 .status-badge {
   font-size: 0.74rem;
   font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 20px;
+  padding: 5px 11px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   white-space: nowrap;
 }
+
+.badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badge-dot.amber { background: #F59E0B; }
+.badge-dot.green { background: #10B981; }
 
 .badge-warning {
   background: #FEF3C7;
@@ -322,28 +353,32 @@
   border-radius: 50%;
   background: #10B981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  flex-shrink: 0;
 }
 
 .db-status-right {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .btn-pro-outline {
-  height: 36px;
+  height: 38px;
   padding: 0 14px;
   background: #FFFFFF;
   border: 1px solid var(--crm-border);
   color: var(--crm-text);
-  border-radius: 6px;
-  font-size: 0.8rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   transition: all 0.15s ease;
   white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .btn-pro-outline:hover {
@@ -390,12 +425,12 @@
 
 .btn-pro-primary {
   height: 38px;
-  padding: 0 20px;
+  padding: 0 18px;
   background: var(--crm-primary);
   color: #FFFFFF;
   border: none;
   border-radius: 8px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -404,6 +439,8 @@
   gap: 6px;
   box-shadow: 0 1px 3px rgba(232, 89, 12, 0.28);
   transition: all 0.15s ease;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 
 .btn-pro-primary:hover {
@@ -414,7 +451,7 @@
 /* Backup Cards Grid */
 .backup-actions-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -426,15 +463,29 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
-.backup-icon {
-  font-size: 26px;
+.backup-card-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.backup-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #FFFFFF;
+  border: 1px solid var(--crm-border);
+  color: var(--crm-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .backup-info h5 {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   margin: 0 0 4px 0;
   color: var(--crm-text);
@@ -444,12 +495,12 @@
   font-size: 0.77rem;
   color: var(--crm-text-muted);
   margin: 0;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 /* Danger Zone */
 .danger-zone-box {
-  margin-top: 24px;
+  margin-top: 22px;
   padding: 16px 20px;
   background: #FFF5F5;
   border: 1px solid #FEE2E2;
@@ -467,8 +518,16 @@
   gap: 12px;
 }
 
-.danger-icon {
-  font-size: 24px;
+.danger-icon-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: #FEE2E2;
+  color: #DC2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .danger-zone-left strong {
@@ -484,12 +543,12 @@
 }
 
 .btn-danger-solid {
-  height: 36px;
+  height: 38px;
   padding: 0 16px;
   background: #DC2626;
   color: #FFFFFF;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
@@ -502,9 +561,15 @@
 }
 
 /* ================= SETTINGS RESPONSIVE ================= */
+@media (max-width: 1024px) {
+  .backup-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
   .settings-page-wrapper {
-    padding: 6px 6px 80px 6px;
+    padding: 4px 0 24px 0;
     gap: 14px;
   }
 
@@ -561,7 +626,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
   .backup-actions-grid {
     grid-template-columns: 1fr;
   }
@@ -576,4 +641,3 @@
     gap: 6px;
   }
 }
-
