@@ -1,59 +1,75 @@
-# Yatra Saathi — Project Guide for AI Agents
+# Yatra Saathi — Project Guide & Context for AI Agents
 
-> Read this file before changing this project. Then inspect the current source files: this guide records the intended product and the last known checkpoint, but the current project files are always the source of truth.
+> Read this file before making any changes. It gives any AI coding agent or external model complete context about the architecture, UI conventions, environment setup, and current project state.
 
-## 1. What we are building
+## 1. Product Overview
 
-**Yatra Saathi** is an AI-powered conversational platform and lightweight CRM for a devotional trip organiser (Bhakti Yatra). 
+**Yatra Saathi** (`bhakti-yatra-chatbot`) is an AI-powered devotional pilgrimage guide chatbot paired with a full-featured, responsive Admin CRM Dashboard.
 
-It connects two core workflows:
-1. **Devotee / Visitor Interface (`<Chatbot />`)**: A human-like AI devotional travel guide that answers queries on Bharat's sacred shrines (Ayodhya, Kedarnath, Vaishno Devi, Tirupati, Kashi, etc.), provides packages, and captures enquiries.
-2. **Organiser CRM Dashboard (`<CrmDashboard />`)**: A dedicated admin panel where the yatra team tracks incoming leads, manages status pipelines (New ➔ Contacted ➔ Booked ➔ Cancelled), writes internal notes, and initiates 1-click WhatsApp follow-ups with devotees.
+It has two cleanly separated routes (`src/App.jsx`):
+1. **Public Devotional Chatbot (`/`)**: Pure visitor-facing chat UI (`src/components/Chatbot.jsx`) powered by Google Gemini AI. No admin/CRM buttons are exposed on the public interface.
+2. **Admin CRM Dashboard (`/admin` or `#admin`)**: PIN-protected organiser suite (`src/components/PinLock.jsx`, default PIN `1234`, persisted in `localStorage` key `yatra_admin_pin` and session-unlocked via `sessionStorage` key `yatra_crm_auth`).
 
-## 2. Product and Architecture
+---
 
-- **Chatbot View (`src/components/Chatbot.jsx`)**:
-  - Full-screen focused chat UI with quick chips, responsive mobile layout, and devotional aesthetic.
-  - Multi-model Gemini AI engine with automatic fallback (`gemini-3.8-flash` ➔ `gemini-3.5-flash` ➔ `gemini-3.1-flash-lite`).
-  - Automatic lead extraction using Gemini: extracts `{ name, phone, destination, travellers, preferred_date }` from natural conversations.
-  - Includes a topbar badge/button `📊 CRM (count)` to switch to the CRM dashboard.
-- **Admin PIN Protection (`src/App.jsx`)**:
-  - Default Admin PIN: `1234`
-  - Session-authenticated in `sessionStorage`.
-- **CRM Dashboard (`src/components/CrmDashboard.jsx` & `CrmDashboard.css`)**:
-  - Metric overview cards: Total Leads, New (Pending), Contacted, Booked, and Top Destination.
-  - Real-time search by name, phone, or destination.
-  - Status filter dropdown (`all`, `new`, `contacted`, `booked`, `cancelled`).
-  - Interactive lead table with direct status updates, inline editable internal notes, and delete action.
-  - 1-click WhatsApp button (`https://wa.me/91...?text=...`) pre-filled with personalized Hindi greeting.
-  - Auto-refreshes every 15 seconds.
-- **Data Layer (`src/services/databaseService.js`)**:
-  - Cloud-ready Supabase integration (`@supabase/supabase-js`) for persistent PostgreSQL storage.
-  - Automatic zero-config fallback to `localStorage` when Supabase credentials are not provided.
-  - Includes seed leads for immediate testing.
+## 2. Current Architecture & Key Files
 
-## 3. Tech Stack
+### Frontend Components (`src/components/`)
+- **`Chatbot.jsx` / `Chatbot.css`**:
+  - Full-view conversational guide with devotional persona, quick-reply chips, and interactive tour package cards synced from `packageService.js`.
+  - Runs automatic background lead extraction (`tryCaptureLead`) on user messages.
+- **`PinLock.jsx` / `PinLock.css`**:
+  - 4-digit numeric PIN lock screen protecting `/admin`.
+- **`CrmDashboard.jsx` / `CrmDashboard.css` / `ToursCatalog.css`**:
+  - **All CRM UI text, labels, tables, modals, and toasts are strictly in professional English.**
+  - **5 Tabs**:
+    1. `overview`: Interactive metric cards, Supabase/Local sync status ribbon, quick actions grid, destination demand breakdown, conversion funnel, and clickable recent enquiries table.
+    2. `leads`: Searchable, filterable (by status & destination) leads table with inline status selector, inline notes, 1-click WhatsApp template modal, slide-over inspector drawer, and CSV export.
+    3. `pipeline`: 4-column Kanban board (`new`, `contacted`, `booked`, `cancelled`), horizontally swipeable on tablets/phones.
+    4. `tours`: Pilgrimage packages catalog CRUD (`fetchPackages`, `savePackage`, `deletePackage`), synced live with the public chatbot.
+    5. `settings`: Renders `SettingsTab`.
+  - **Mobile Navigation**: Slide-in sidebar drawer (`<= 960px`) + fixed 1-thumb bottom navigation bar (`<= 640px`).
+- **`SettingsTab.jsx` / `SettingsTab.css`**:
+  - Admin PIN change, Agency Profile, AI Persona & welcome message settings (`yatra_bot_settings`), Supabase Cloud PostgreSQL connection/testing/sync, and JSON backup import/export & factory reset.
 
-- **Frontend**: React 19, JSX, Vite 8
-- **AI Models**: Google Gemini 3.8 / 3.x Flash
-- **Database**: Supabase + browser localStorage fallback
-- **Messaging**: Direct WhatsApp deep-links (`wa.me`)
+### Services (`src/services/`)
+- **`aiService.js`**:
+  - Calls Google Gemini REST API (`generateContent`) with `SYSTEM_PROMPT` and conversation history.
+  - Model cascade starts with verified active `gemini-2.5-flash` (followed by `gemini-3.8-flash`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`).
+  - Uses `KNOWLEDGE_BASE` only as an offline/error fallback.
+- **`leadExtractor.js`**:
+  - Extracts `{ name, phone, destination, travellers, preferred_date }` as JSON from natural Hinglish/Hindi chat messages using `gemini-2.5-flash` primary.
+- **`databaseService.js`**:
+  - Dual-sync storage layer: Supabase PostgreSQL (`@supabase/supabase-js`) when configured, with automatic `localStorage` fallback/cache (`yatra_crm_leads`).
+  - Provides `testSupabaseConnection` and `syncLocalLeadsToSupabase`.
+- **`packageService.js`**:
+  - Manages pilgrimage tour packages in `localStorage`.
 
-### Running Locally
+---
 
-```powershell
-$env:PATH = ".\.node\node-v26.13.1-win-x64;" + $env:PATH
-npm run dev -- --port 5173
-```
+## 3. UI & Code Conventions (Must Maintain)
 
-To build:
-```powershell
-$env:PATH = ".\.node\node-v26.13.1-win-x64;" + $env:PATH
-npm run build
-```
+- **Typography**: Consistent `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` across `styles.css`, `Chatbot.css`, `CrmDashboard.css`, and `PinLock.css`.
+- **Theme Colors**: Primary saffron-orange `#E8590C` (`--crm-primary`), danger `#DC2626` (`--crm-danger`), warm neutral backgrounds (`#F8F9FA`, `#FAF8F6`, `#FFFFFF`).
+- **Modals & Drawers**: `.drawer-backdrop` slides panels from the right, while `.drawer-backdrop:has(.crm-modal-box)` centers modal dialogs.
+- **Responsive Forms**: Use `.crm-form-row-2col` and `.crm-form-row-split` instead of inline grid styles so modals stack cleanly on mobile (`<= 640px`).
+- **Toast Placement**: Positioned at `bottom: 74px` on mobile (`<= 640px`) so it does not overlap `.crm-mobile-bottom-bar`.
 
-## 4. Current Status
+---
 
-- **Chatbot & CRM**: 100% operational and running at `http://localhost:5173/`.
-- **Admin PIN**: `1234`
-- **Git**: Clean commit history on `master`.
+## 4. Environment, Build & Deployment
+
+- **OS**: Windows (PowerShell). Note that `npm.ps1` may be blocked by PowerShell execution policy, so always run npm via `cmd /c`.
+- **Node Runtime**: Portable Node v26.13.1 is bundled at `.\.node\node-v26.13.1-win-x64` (also added to User `PATH`).
+- **Dev Server**:
+  ```powershell
+  $env:PATH = "C:\Users\kashi's PC\Desktop\project\.node\node-v26.13.1-win-x64;" + $env:PATH
+  cmd /c "npm run dev -- --port 5173"
+  ```
+- **Production Build**:
+  ```powershell
+  $env:PATH = "C:\Users\kashi's PC\Desktop\project\.node\node-v26.13.1-win-x64;" + $env:PATH
+  cmd /c "npm run build"
+  ```
+- **Deployment**: `vercel.json` is configured with Vite SPA rewrites (`/(.*) -> /index.html`) so `/admin` routes never 404 on Vercel.
+- **Git Branch**: `main` (local working tree clean; remote `origin` disconnected so user can attach their new GitHub account).
