@@ -225,6 +225,37 @@ export async function createLead(lead) {
 }
 
 /**
+ * Create or update a chat lead incrementally across multi-turn conversations
+ */
+export async function saveOrUpdateChatLead(existingId, lead) {
+  const cleanPhone = (lead.phone || "").replace(/\D/g, "").slice(-10);
+  const patch = {};
+  if (lead.name && lead.name.trim()) patch.name = lead.name.trim();
+  if (cleanPhone && cleanPhone.length >= 10) patch.phone = cleanPhone;
+  if (lead.destination && lead.destination.trim()) patch.destination = lead.destination.trim();
+  if (lead.travellers && String(lead.travellers).trim()) patch.travellers = String(lead.travellers).trim();
+  if (lead.preferred_date && lead.preferred_date.trim()) patch.preferred_date = lead.preferred_date.trim();
+  if (lead.notes && lead.notes.trim()) patch.notes = lead.notes.trim();
+
+  if (!patch.name && !patch.phone) return null;
+
+  if (existingId) {
+    const updated = await updateLead(existingId, patch);
+    if (updated) return updated;
+  }
+
+  return createLead({
+    name: patch.name || "Devotee Visitor",
+    phone: patch.phone || "",
+    destination: patch.destination || "Pilgrimage Yatra",
+    travellers: patch.travellers || "",
+    preferred_date: patch.preferred_date || "",
+    status: "new",
+    notes: patch.notes || "",
+  });
+}
+
+/**
  * Fetch all leads (newest first)
  */
 export async function fetchLeads() {

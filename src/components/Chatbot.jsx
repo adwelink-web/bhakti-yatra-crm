@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { askYatraAi } from "../services/aiService";
-import { extractLeadFromChat } from "../services/leadExtractor";
-import { createLead } from "../services/databaseService";
+import { askYatraPlanner } from "../services/aiService";
+import { extractLeadFallback } from "../services/leadExtractor";
+import { saveOrUpdateChatLead } from "../services/databaseService";
 import { fetchPackages } from "../services/packageService";
-import { UserIcon, TrashIcon } from "./Icons";
+import {
+  CalendarIcon,
+  MapPinIcon,
+  ShieldIcon,
+  SparklesIcon,
+  TrashIcon,
+  UserIcon,
+  UsersIcon,
+  WhatsAppIcon,
+} from "./Icons";
 import "./Chatbot.css";
 
 function formatTime() {
@@ -35,10 +44,156 @@ function getInitialGreeting() {
     const raw = localStorage.getItem("yatra_bot_settings");
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.welcomeMsg) return parsed.welcomeMsg;
+      if (parsed.welcomeMsg && !parsed.welcomeMsg.includes("Main 'Yatra Saathi' hoon — aapka Devotional Travel Guide")) {
+        return parsed.welcomeMsg;
+      }
     }
   } catch {}
-  return "Namaste! 🙏 Main 'Yatra Saathi' hoon — aapka Devotional Travel Guide.\n\nBharat ke kisi bhi teerth sthal (Ayodhya, Kedarnath, Vaishno Devi, Tirupati, Kashi, Vrindavan) ke darshan timings, packages, routes aur budget ke baare mein kuch bhi poochiye!";
+  return "Namaste! 🙏 Main **Yatra Saathi** hoon — aapka **AI Pilgrimage Trip Planner**.\n\nAap bas apna **Dham, City, Dates aur Family members** batayein — main abhi ke season, kapat timings, senior citizen care aur 3-tier budget ke hisaab se aapka poora custom yatra plan taiyar kar dunga!";
+}
+
+function getAgencyWhatsApp() {
+  try {
+    const raw = localStorage.getItem("yatra_agency_info");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.whatsapp) {
+        return parsed.whatsapp.replace(/\D/g, "");
+      }
+    }
+  } catch {}
+  return "919876543210";
+}
+
+function TripPlanCard({ plan, onRequestBooking }) {
+  const [selectedTier, setSelectedTier] = useState("standard");
+  if (!plan) return null;
+
+  const budget = plan.budget || {};
+  const rawPrice =
+    budget[selectedTier] || budget.standard || budget.economy || budget.vip || "Custom Quote";
+  const activePrice = String(rawPrice).replace(/\s*\/\s*(person|vyakti|pax|head).*$/i, "").trim();
+  const tierLabels = {
+    economy: "Economy",
+    standard: "Standard",
+    vip: "VIP Darshan",
+  };
+
+  const handleShareWhatsApp = () => {
+    const daysText = Array.isArray(plan.days)
+      ? plan.days.map((d) => `• *${d.day} (${d.title}):* ${d.highlights}`).join("\n")
+      : "";
+    const msg =
+      `🙏 *Custom AI Yatra Plan — ${plan.title || plan.destination}*\n\n` +
+      `📍 *Route:* ${plan.originCity || "Flexible"} ➔ ${plan.destination}\n` +
+      `⏱️ *Duration:* ${plan.duration || "Custom"}\n` +
+      `👥 *Group:* ${plan.travellers || "Family"}\n` +
+      `💰 *Selected Tier (${tierLabels[selectedTier]}):* ${activePrice} / person\n\n` +
+      (daysText ? `*Day-by-Day Itinerary:*\n${daysText}\n\n` : "") +
+      `Kripya is yatra plan ke liye final availability aur booking details share karein!`;
+
+    const waNumber = getAgencyWhatsApp();
+    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const isClosedAlert =
+    plan.seasonAlert && /closed|band|warning|kapat/i.test(plan.seasonAlert);
+
+  return (
+    <div className="yatra-plan-card">
+      <div className="plan-card-header">
+        <div className="plan-title-row">
+          <span className="plan-ai-pill">
+            <SparklesIcon size={11} /> AI Trip Plan
+          </span>
+          {plan.seniorFriendly && (
+            <span className="plan-senior-pill">
+              <ShieldIcon size={11} /> Senior-Friendly
+            </span>
+          )}
+        </div>
+        <h4>{plan.title || `${plan.destination} Yatra Plan`}</h4>
+        <div className="plan-meta-row">
+          {plan.originCity && (
+            <span>
+              <MapPinIcon size={11} /> Ex {plan.originCity}
+            </span>
+          )}
+          {plan.duration && (
+            <span>
+              <CalendarIcon size={11} /> {plan.duration}
+            </span>
+          )}
+          {plan.travellers && (
+            <span>
+              <UsersIcon size={11} /> {plan.travellers}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {plan.seasonAlert && (
+        <div className={`plan-season-alert ${isClosedAlert ? "warn" : "info"}`}>
+          <span>{isClosedAlert ? "⚠️" : "🌤️"}</span>
+          <span>{plan.seasonAlert}</span>
+        </div>
+      )}
+
+      {Array.isArray(plan.days) && plan.days.length > 0 && (
+        <div className="plan-days-timeline">
+          {plan.days.map((d, idx) => (
+            <div key={idx} className="plan-day-row">
+              <span className="plan-day-badge">{d.day}</span>
+              <div className="plan-day-body">
+                <strong>{d.title}</strong>
+                <p>{d.highlights}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Interactive 3-Tier Budget Estimator */}
+      <div className="plan-budget-box">
+        <div className="plan-budget-tabs">
+          {["economy", "standard", "vip"].map((tier) => (
+            <button
+              key={tier}
+              type="button"
+              className={`plan-tier-tab ${selectedTier === tier ? "active" : ""}`}
+              onClick={() => setSelectedTier(tier)}
+            >
+              {tierLabels[tier]}
+            </button>
+          ))}
+        </div>
+        <div className="plan-budget-value-row">
+          <span>Est. Cost ({tierLabels[selectedTier]})</span>
+          <strong>
+            {activePrice} <small>/ person</small>
+          </strong>
+        </div>
+      </div>
+
+      <div className="plan-card-actions">
+        <button type="button" className="plan-btn-wa" onClick={handleShareWhatsApp}>
+          <WhatsAppIcon size={13} />
+          <span>WhatsApp Plan</span>
+        </button>
+        <button
+          type="button"
+          className="plan-btn-book"
+          onClick={() =>
+            onRequestBooking(
+              `${plan.destination} (${tierLabels[selectedTier]} tier) book karne ke liye mujhe callback chahiye`
+            )
+          }
+        >
+          Confirm / Callback ↗
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function Chatbot({ onSelectPackage }) {
@@ -51,16 +206,19 @@ export default function Chatbot({ onSelectPackage }) {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [leadSaved, setLeadSaved] = useState(false);
+  const [savedLeadId, setSavedLeadId] = useState(null);
+  const [tripContext, setTripContext] = useState({});
+  const [activePlan, setActivePlan] = useState(null);
   const [chips, setChips] = useState([
-    "✨ Ayodhya Ram Mandir",
-    "🏔️ Kedarnath Guide",
-    "🌸 Vaishno Devi",
-    "💰 Popular Packages",
+    "Ayodhya + Kashi 4D Plan",
+    "Kedarnath Kapat Status",
+    "Senior Citizen Vaishno Devi",
+    "💰 View Ready Packages",
   ]);
 
   const bodyRef = useRef(null);
   const chipsRef = useRef(null);
+  const latestPlanRef = useRef(null);
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
@@ -76,9 +234,7 @@ export default function Chatbot({ onSelectPackage }) {
     return msg;
   };
 
-  // Try to extract & save lead after every user message
-  const tryCaptureLead = async (allMessages) => {
-    if (leadSaved) return;
+  const syncLeadFromPlanner = async (aiLead, allMessages) => {
     try {
       const botRaw = localStorage.getItem("yatra_bot_settings");
       if (botRaw) {
@@ -87,19 +243,35 @@ export default function Chatbot({ onSelectPackage }) {
       }
     } catch {}
 
-    try {
-      const extracted = await extractLeadFromChat(allMessages);
-      if (extracted && (extracted.name || extracted.phone)) {
-        await createLead(extracted);
-        setLeadSaved(true);
+    const fallback = extractLeadFallback(allMessages);
+    const merged = {
+      name: aiLead?.name || fallback?.name || tripContext.name || "",
+      phone: aiLead?.phone || fallback?.phone || tripContext.phone || "",
+      destination: aiLead?.destination || tripContext.destination || "",
+      travellers: aiLead?.travellers || tripContext.travellers || "",
+      preferred_date: aiLead?.preferred_date || tripContext.preferred_date || "",
+      notes: aiLead?.notes || tripContext.notes || "",
+    };
 
-        addMessage(
-          "bot",
-          `Dhanyavaad${extracted.name ? " " + extracted.name + " ji" : ""} 🙏\n\nAapki enquiry humari team ke paas pahunch gayi hai. Jald hi humara yatra coordinator aapse${extracted.phone ? " " + extracted.phone + " par" : ""} contact karega aur aapke liye best yatra plan taiyaar karega!\n\nHar Har Mahadev! 🙏`
-        );
+    if (merged.name || merged.phone || merged.destination) {
+      setTripContext((prev) => ({
+        ...prev,
+        ...Object.fromEntries(Object.entries(merged).filter(([, v]) => v)),
+      }));
+    }
+
+    if (merged.name || merged.phone) {
+      const alreadyHadPhone = !!tripContext.phone;
+      const saved = await saveOrUpdateChatLead(savedLeadId, merged);
+      if (saved?.id) {
+        setSavedLeadId(saved.id);
+        if (merged.phone && !alreadyHadPhone) {
+          addMessage(
+            "bot",
+            `Dhanyavaad${merged.name ? " " + merged.name + " ji" : ""} 🙏\n\nAapka trip plan aur contact details humari team ke paas save ho gayi hain. Humare yatra coordinator jald hi **${merged.phone}** par aapse sampark karenge!`
+          );
+        }
       }
-    } catch (err) {
-      console.warn("Lead capture attempt:", err);
     }
   };
 
@@ -111,33 +283,46 @@ export default function Chatbot({ onSelectPackage }) {
     const userMsg = { type: "user", text: query, time: formatTime(), id: `${Date.now()}-${Math.random()}` };
     const history = [...messages, userMsg];
     setMessages(history);
-    setLoading(true);
 
-    if (/package|packages|tour|rate/i.test(query) && !/details|timing|pass/i.test(query)) {
+    // Explicit trigger for ready package cards carousel
+    if (/^(?:💰\s*)?(view ready packages|show packages|popular packages)$/i.test(query)) {
+      setLoading(true);
       setTimeout(() => {
         setLoading(false);
-        addMessage("bot", "Yeh hamare sabse lokpriya teerth packages hain. Kisi bhi package par tap karke details jaaniye:", { showPackages: true });
-        setChips(["Ayodhya package", "Kedarnath trek tips", "Vaishno Devi helicopter", "Custom yatra plan"]);
-      }, 400);
+        addMessage("bot", "Yeh hamare ready pilgrimage packages hain — kisi bhi card par tap karein custom plan aur route jaanne ke liye:", {
+          showPackages: true,
+        });
+        setChips([
+          "Custom Ayodhya Plan",
+          "Delhi se Kedarnath Plan",
+          "Senior Citizen Care",
+          "Compare 3-Tier Budget",
+        ]);
+      }, 250);
       return;
     }
 
+    setLoading(true);
     try {
-      const response = await askYatraAi(query, history);
-      addMessage("bot", response);
+      const result = await askYatraPlanner(query, messages, tripContext);
+      addMessage("bot", result.reply, { tripPlan: result.tripPlan });
 
-      const lower = query.toLowerCase();
-      if (lower.includes("ayodhya") || lower.includes("ram")) {
-        setChips(["Aarti pass kaise milega?", "Delhi to Ayodhya route", "VIP darshan rules", "Ayodhya packages"]);
-      } else if (lower.includes("kedarnath") || lower.includes("chardham")) {
-        setChips(["Helicopter booking", "Char Dham registration", "Senior citizens ke liye palki", "Best season to visit"]);
-      } else if (lower.includes("vaishno")) {
-        setChips(["Battery rickshaw booking", "Ardhkuwari cave time", "Mata Vaishno Devi package"]);
-      } else {
-        setChips(["Popular Packages", "Kedarnath trip", "Ayodhya Dham", "Tirupati Balaji"]);
+      if (result.tripPlan) {
+        setActivePlan(result.tripPlan);
+        setTripContext((prev) => ({
+          ...prev,
+          destination: result.tripPlan.destination || prev.destination,
+          originCity: result.tripPlan.originCity || prev.originCity,
+          travellers: result.tripPlan.travellers || prev.travellers,
+          duration: result.tripPlan.duration || prev.duration,
+        }));
       }
 
-      tryCaptureLead([...history, { type: "bot", text: response }]);
+      if (result.nextChips?.length) {
+        setChips(result.nextChips);
+      }
+
+      syncLeadFromPlanner(result.capturedLead, [...history, { type: "bot", text: result.reply }]);
     } catch {
       addMessage("bot", "Kshama karein, network mein kuch samasya aayi. Kripya punah koshish karein.");
     } finally {
@@ -147,15 +332,23 @@ export default function Chatbot({ onSelectPackage }) {
 
   const selectTour = (tour) => {
     if (onSelectPackage) onSelectPackage(tour);
-    handleSend(`${tour.name} package ke baare mein poori details, dates aur itinerary batayein`);
+    handleSend(`${tour.name} ke liye day-by-day trip plan, current season status aur 3-tier budget batayein`);
   };
 
   const clearChat = () => {
-    setLeadSaved(false);
+    setSavedLeadId(null);
+    setTripContext({});
+    setActivePlan(null);
+    setChips([
+      "Ayodhya + Kashi 4D Plan",
+      "Kedarnath Kapat Status",
+      "Senior Citizen Vaishno Devi",
+      "💰 View Ready Packages",
+    ]);
     setMessages([
       {
         type: "bot",
-        text: "Namaste! 🙏 Chat reset ho gaya hai. Aap nayi yatra plan karne ke liye sawaal pooch sakte hain.",
+        text: "Namaste! 🙏 Naya trip plan shuru karne ke liye apni destination, dates aur family members batayein.",
         time: formatTime(),
       },
     ]);
@@ -168,60 +361,93 @@ export default function Chatbot({ onSelectPackage }) {
         <div className="yatra-chat-brand">
           <div className="yatra-chat-avatar">
             ॐ
-            <span className="online-pulse" title="Yatra Saathi is online" />
+            <span className="online-pulse" title="Yatra Saathi AI Planner is online" />
           </div>
           <div className="yatra-chat-info">
             <h3>
               Yatra Saathi AI
-              <span className="verified-badge">Teerth Guide</span>
+              <span className="verified-badge">Trip Planner</span>
             </h3>
             <p>
-              ● Online<span className="chat-subtitle-extra"> · Instant Devotional Assistant</span>
+              ● Online<span className="chat-subtitle-extra"> · Smart Yatra & Darshan Planner</span>
             </p>
           </div>
         </div>
 
         <div className="yatra-chat-actions">
-          <button className="yatra-btn-icon" onClick={clearChat} title="Clear Chat">
+          <button className="yatra-btn-icon" onClick={clearChat} title="New Trip / Clear Chat">
             <TrashIcon size={17} />
           </button>
         </div>
       </div>
 
+      {/* LIVE ACTIVE TRIP CONTEXT STRIP (Appears once planning starts) */}
+      {(activePlan || tripContext.destination) && (
+        <div
+          className="yatra-trip-ribbon"
+          onClick={() => latestPlanRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}
+        >
+          <div className="trip-ribbon-left">
+            <SparklesIcon size={13} />
+            <span className="trip-ribbon-text">
+              <strong>{activePlan?.destination || tripContext.destination}</strong>
+              {activePlan?.originCity ? ` · Ex ${activePlan.originCity}` : ""}
+              {activePlan?.duration ? ` · ${activePlan.duration}` : ""}
+            </span>
+          </div>
+          {activePlan && <span className="trip-ribbon-cta">View Plan ↓</span>}
+        </div>
+      )}
+
       {/* CHAT LOG */}
       <div className="yatra-chat-body" ref={bodyRef}>
-        {messages.map((msg) => (
-          <div key={msg.id || msg.time} className={`yatra-msg-row ${msg.type}`}>
-            <div className="yatra-msg-avatar">
-              {msg.type === "bot" ? "ॐ" : <UserIcon size={16} />}
-            </div>
-            <div className="yatra-msg-content">
-              <div className="yatra-bubble">
-                <FormattedText text={msg.text} />
-                {msg.showPackages && (
-                  <div className="yatra-mini-packages">
-                    {fetchPackages().map((tour) => (
-                      <div key={tour.id} className="yatra-mini-card" onClick={() => selectTour(tour)}>
-                        <div className="yatra-mini-top">
-                          <span className="yatra-mini-icon">{tour.icon}</span>
-                          <div>
-                            <strong>{tour.name}</strong>
-                            <div className="yatra-mini-meta">{tour.days}</div>
+        {messages.map((msg, mIdx) => {
+          const isLastPlan = msg.tripPlan && mIdx === messages.length - 1;
+          return (
+            <div
+              key={msg.id || msg.time}
+              className={`yatra-msg-row ${msg.type}`}
+              ref={isLastPlan || msg.tripPlan ? latestPlanRef : undefined}
+            >
+              <div className="yatra-msg-avatar">
+                {msg.type === "bot" ? "ॐ" : <UserIcon size={16} />}
+              </div>
+              <div className="yatra-msg-content">
+                <div className="yatra-bubble">
+                  <FormattedText text={msg.text} />
+
+                  {msg.tripPlan && (
+                    <TripPlanCard
+                      plan={msg.tripPlan}
+                      onRequestBooking={(text) => handleSend(text)}
+                    />
+                  )}
+
+                  {msg.showPackages && (
+                    <div className="yatra-mini-packages">
+                      {fetchPackages().map((tour) => (
+                        <div key={tour.id} className="yatra-mini-card" onClick={() => selectTour(tour)}>
+                          <div className="yatra-mini-top">
+                            <span className="yatra-mini-icon">{tour.icon}</span>
+                            <div>
+                              <strong>{tour.name}</strong>
+                              <div className="yatra-mini-meta">{tour.days}</div>
+                            </div>
+                          </div>
+                          <div className="yatra-mini-bottom">
+                            <span className="yatra-mini-price">{tour.price}</span>
+                            <span className="yatra-mini-btn">Plan Trip ↗</span>
                           </div>
                         </div>
-                        <div className="yatra-mini-bottom">
-                          <span className="yatra-mini-price">{tour.price}</span>
-                          <span className="yatra-mini-btn">Details ↗</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <span className="yatra-msg-time">{msg.time}</span>
               </div>
-              <span className="yatra-msg-time">{msg.time}</span>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {loading && (
           <div className="yatra-msg-row bot">
             <div className="yatra-msg-avatar">ॐ</div>
@@ -271,7 +497,7 @@ export default function Chatbot({ onSelectPackage }) {
           </button>
         </form>
         <div className="yatra-footer-caption">
-          <span>✦ Powered by Yatra Saathi AI</span> · <span>Har Har Mahadev 🙏</span>
+          <span>✦ Yatra Saathi AI Trip Planner</span> · <span>Har Har Mahadev 🙏</span>
         </div>
       </div>
     </div>

@@ -34,13 +34,14 @@ It has two cleanly separated routes (`src/App.jsx`):
 - **`SettingsTab.jsx` / `SettingsTab.css`**:
   - Admin PIN change, Agency Profile, AI Persona & welcome message settings (`yatra_bot_settings`), Supabase Cloud PostgreSQL connection/testing/sync, and JSON backup import/export & factory reset.
 
-### Services (`src/services/`)
+### Services (`src/services/`) & Backend (`api/`)
+- **`api/planner.js` (Vercel Serverless Function + Vite Dev Proxy in `vite.config.js`)**:
+  - Proxies `POST /api/planner` to Google Gemini REST API (`gemini-2.5-flash` -> `gemini-4-hydrogen` cascade) using server-side `process.env.GEMINI_API_KEY`. Zero API keys exist in client code.
 - **`aiService.js`**:
-  - Calls Google Gemini REST API (`generateContent`) with `SYSTEM_PROMPT` and conversation history.
-  - Model cascade starts with verified active `gemini-2.5-flash` (followed by `gemini-3.8-flash`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`).
-  - Uses `KNOWLEDGE_BASE` only as an offline/error fallback.
+  - Autonomous AI Trip Planner prompt injecting live current date, Himalayan Kapat seasonal status, live packages, agency info, and multi-turn `tripContext`.
+  - Requests structured JSON (`reply`, `tripPlan` with 3-tier budget & day-by-day steps, `nextChips`, and continuous `capturedLead`).
 - **`leadExtractor.js`**:
-  - Extracts `{ name, phone, destination, travellers, preferred_date }` as JSON from natural Hinglish/Hindi chat messages using `gemini-2.5-flash` primary.
+  - Key-free offline regex fallback helper for phone/name capture.
 - **`databaseService.js`**:
   - Dual-sync storage layer: Supabase PostgreSQL (`@supabase/supabase-js`) when configured, with automatic `localStorage` fallback/cache (`yatra_crm_leads`).
   - Provides `testSupabaseConnection` and `syncLocalLeadsToSupabase`.

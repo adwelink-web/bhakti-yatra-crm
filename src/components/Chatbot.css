@@ -521,6 +521,275 @@
   gap: 6px;
 }
 
+/* ================= AI TRIP PLANNER RIBBON & CARD ================= */
+.yatra-trip-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 24px;
+  background: #FFF7F0;
+  border-bottom: 1px solid #FDE2CC;
+  font-size: 0.78rem;
+  color: #7C2D12;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.trip-ribbon-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--chat-primary);
+}
+
+.trip-ribbon-text {
+  color: #5C280B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-ribbon-cta {
+  font-weight: 700;
+  color: var(--chat-primary);
+  white-space: nowrap;
+  font-size: 0.74rem;
+}
+
+.yatra-plan-card {
+  margin-top: 12px;
+  background: #FFFDFB;
+  border: 1px solid #EADDD0;
+  border-radius: 14px;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.4;
+  box-shadow: 0 3px 12px rgba(70, 35, 10, 0.06);
+}
+
+.plan-card-header {
+  padding: 13px 14px 10px;
+  background: linear-gradient(180deg, #FFF7EF 0%, #FFFDFB 100%);
+  border-bottom: 1px solid #F2E7DC;
+}
+
+.plan-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.plan-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--chat-primary);
+  background: #FFEDD5;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.plan-senior-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #065F46;
+  background: #D1FAE5;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.plan-card-header h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--chat-text);
+  line-height: 1.3;
+}
+
+.plan-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--chat-text-muted);
+}
+
+.plan-meta-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plan-season-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 14px;
+  font-size: 0.76rem;
+  line-height: 1.38;
+  border-bottom: 1px solid #F2E7DC;
+}
+
+.plan-season-alert.warn {
+  background: #FFFBEB;
+  color: #92400E;
+}
+
+.plan-season-alert.info {
+  background: #F0FDF4;
+  color: #166534;
+}
+
+.plan-days-timeline {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-day-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.plan-day-badge {
+  background: #F5ECE3;
+  color: #9A3412;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.plan-day-body strong {
+  display: block;
+  font-size: 0.81rem;
+  color: var(--chat-text);
+  line-height: 1.25;
+}
+
+.plan-day-body p {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--chat-text-muted);
+  line-height: 1.35;
+}
+
+.plan-budget-box {
+  margin: 2px 14px 12px;
+  padding: 9px 10px;
+  background: #FAF5EE;
+  border: 1px solid #EDE1D4;
+  border-radius: 10px;
+}
+
+.plan-budget-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #EFE6DB;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.plan-tier-tab {
+  border: none;
+  background: transparent;
+  padding: 5px 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--chat-text-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.plan-tier-tab.active {
+  background: #FFFFFF;
+  color: var(--chat-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.plan-budget-value-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 8px;
+  padding: 0 2px;
+  font-size: 0.75rem;
+  color: var(--chat-text-muted);
+}
+
+.plan-budget-value-row strong {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--chat-primary);
+}
+
+.plan-budget-value-row small {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--chat-text-muted);
+}
+
+.plan-card-actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  background: #FAF7F2;
+  border-top: 1px solid #F0E6DC;
+}
+
+.plan-btn-wa {
+  flex: 1;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: #16A34A;
+  color: #FFFFFF;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.plan-btn-wa:hover {
+  background: #15803D;
+}
+
+.plan-btn-book {
+  flex: 1;
+  height: 34px;
+  border: 1px solid #FED7AA;
+  border-radius: 8px;
+  background: #FFF;
+  color: var(--chat-primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plan-btn-book:hover {
+  background: #FFF5EB;
+}
+
 /* ================= MODAL ================= */
 .yatra-modal-backdrop {
   position: fixed;
@@ -776,6 +1045,23 @@
 
   .yatra-footer-caption {
     font-size: 0.7rem;
+  }
+
+  .yatra-trip-ribbon {
+    padding: 7px 14px;
+    font-size: 0.74rem;
+  }
+
+  .plan-card-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .plan-btn-wa,
+  .plan-btn-book {
+    flex: none;
+    width: 100%;
+    height: 38px;
   }
 }
 

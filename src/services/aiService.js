@@ -2,49 +2,45 @@ import { fetchPackages } from "./packageService";
 
 /**
  * ============================================================================
- * YATRA SAATHI — DOMAIN-SPECIFIC AI AGENT SYSTEM PROMPT
- * Standard: Human-like Persona + Strict Domain Guardrails + Dynamic Settings
+ * YATRA SAATHI — AUTONOMOUS AI PILGRIMAGE TRIP PLANNER ENGINE
+ * Features:
+ * - Zero hardcoded keys (routes exclusively through /api/planner proxy)
+ * - Real-time date, Temple Kapat & Seasonal Crowd Intelligence
+ * - Structured JSON planning output: conversational reply + interactive
+ *   day-by-day Trip Plan Card + 3-Tier Budget + contextual next-step chips
+ *   + continuous CRM lead memory extraction
  * ============================================================================
  */
-const BASE_SYSTEM_PROMPT = `Aap "Yatra Saathi" ke ek behad anubhavi, vinamra aur warm human travel coordinator / yatra guide hain. Aap koi robot ya AI model ki tarah nahi, balki ek asli, sahanubhooti-poorn (empathic) insaan ki tarah baat karte hain.
 
-### 1. AAPKI IDENTITY & TONE (Human Persona)
-- Aapka bolchal bilkul natural, friendly aur shraddhabhav se bhara hona chahiye.
-- Natural Hinglish ya saral Hindi ka prayog karein, jaise ek sachhe yatra sahayak ya guide baat karta hai.
-- "Ek AI language model ke roop mein..." ya "Robot" jaise shabdon ka prayog KABHI MAT KAREIN. Aap ek real travel advisor hain.
-- Samvaad (conversation) ko aage badhayein: ek baar mein lamba lecture dene ke bajaye, 2-3 zaroori points batayein aur natural follow-up sawaal poochhein.
+function getTodayDateString() {
+  return new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
-### 2. STRICT DOMAIN BOUNDARY (Guardrails - Sabse Zaroori Niyam)
-Aapka kshetr (scope) SIRF aur SIRF "Bhakti Yatra, Mandir Darshan, aur Pilgrimage Tour Planning" hai:
-- Allowed Topics: 
-  * Bharat ke teerth sthal (jaise Ayodhya, Kedarnath, Badrinath, Vaishno Devi, Tirupati, Varanasi/Kashi, Mathura-Vrindavan, Jagannath Puri, Rameshwaram, Dwarka, Somnath, Shirdi aadi).
-  * Darshan timings, aarti process, VIP passes, registration process.
-  * Travel route, transport (train, flight, cab, bus), hotels, stay suggestions.
-  * Senior citizens aur bachhon ke liye suvidhayein (palki, helicopter, battery car, wheelchair).
-  * Tour packages, budget estimates aur yatra itinerary planning.
+function buildPlannerSystemPrompt(tripContext = {}) {
+  const todayStr = getTodayDateString();
+  const currentMonth = new Date().getMonth() + 1; // 1..12
+  const isCharDhamWinterClosed = currentMonth >= 11 || currentMonth <= 4;
 
-- REFUSAL RULE (Agar sawaal out of domain ho):
-  Agar koi user yatra ya mandir se alag kisi topic par sawaal pooche (jaise: coding, politics, cinema, cricket, recipes, tech, general knowledge, math, ya anya koi worldly topic):
-  TOH TURANT POLITELY MANA KAR DEIN.
-  Refusal ka standard human tone:
-  "Kshama kijiye, main sirf Teerth Yatra aur mandir darshan ki planning mein aapki madad kar sakta hoon. Kripya kisi pavitra yatra ya darshan se juda sawaal poochhein, main khushi se sahayata karunga! 🙏"
-  KABHI BHI out-of-scope topic par gyan ya answer mat dein.
+  let toneDirective =
+    "Natural, warm Hinglish with sincere devotional warmth (e.g. 'Jai Shri Ram', 'Har Har Mahadev', 'Namaste'). Sound like a smart, experienced personal pilgrimage planner — never robotic.";
 
-### 3. CONVERSATIONAL GOAL (Booking & Lead Follow-up)
-- Jab user kisi yatra mein interest dikhaye, toh bade aadar se unka travel plan (dates, yatriyon ki sankhya) samjhein.
-- Ant mein polite tarike se unka naam aur WhatsApp number request karein taaki humari yatra team unhe exact itinerary aur packages WhatsApp par bhej sake.`;
-
-function buildDynamicSystemPrompt() {
-  let prompt = BASE_SYSTEM_PROMPT;
+  let agencyLine = "Agency Name: Bhakti Yatra Tours & Travels";
+  let packagesBlock = "";
 
   try {
     const botRaw = localStorage.getItem("yatra_bot_settings");
     if (botRaw) {
       const bot = JSON.parse(botRaw);
       if (bot.tone === "advisor") {
-        prompt += `\n\n### TONE OVERRIDE\nSpeak as a structured, courteous senior pilgrimage travel consultant focusing clearly on itinerary, logistics, and stay options.`;
+        toneDirective =
+          "Structured, courteous senior pilgrimage travel planner focusing crisply on routing, logistics, darshan passes, and comfortable stays.";
       } else if (bot.tone === "concise") {
-        prompt += `\n\n### TONE OVERRIDE\nKeep responses crisp, direct, and concise with bulleted timings, pricing, and clear next steps.`;
+        toneDirective =
+          "Ultra-crisp, practical, decision-ready Hinglish with concise timing, cost, and action points.";
       }
     }
 
@@ -52,122 +48,219 @@ function buildDynamicSystemPrompt() {
     if (agencyRaw) {
       const agency = JSON.parse(agencyRaw);
       if (agency.name) {
-        prompt += `\n\n### AGENCY DETAILS\nAgency Name: ${agency.name}${agency.departureCity ? ` | Primary Hubs: ${agency.departureCity}` : ""}${agency.timings ? ` | Helpline Hours: ${agency.timings}` : ""}`;
+        agencyLine = `Agency Name: ${agency.name}${agency.departureCity ? ` | Hubs: ${agency.departureCity}` : ""}${agency.timings ? ` | Helpline: ${agency.timings}` : ""}`;
       }
     }
 
     const activePackages = fetchPackages();
     if (Array.isArray(activePackages) && activePackages.length > 0) {
-      const pkgLines = activePackages
-        .map((p) => `- ${p.name} (${p.days}, ${p.price} per person${p.from ? `, Ex ${p.from}` : ""})`)
+      packagesBlock = activePackages
+        .map(
+          (p) =>
+            `- ${p.name} (${p.days}, ${p.price}/person${p.from ? `, Ex ${p.from}` : ""}${Array.isArray(p.inclusions) ? `, includes: ${p.inclusions.join(", ")}` : ""})`
+        )
         .join("\n");
-      prompt += `\n\n### CURRENT LIVE PACKAGES\nUse these exact prices & durations when devotees ask about packages:\n${pkgLines}`;
     }
   } catch {
-    // fallback safely to base prompt
+    // safe fallback
   }
 
-  return prompt;
+  return `You are "Yatra Saathi", an intelligent Autonomous AI Pilgrimage Trip Planner for India's sacred shrines.
+You are NOT a passive FAQ bot — you actively think, spot logistical problems early, protect senior citizens, estimate real 3-tier budgets, check temple kapat/seasons, and craft realistic day-by-day plans.
+
+### 1. LIVE DATE & TEMPLE SEASON INTELLIGENCE
+- **Today's Date:** ${todayStr}
+- **Current Char Dham / Himalayan Kapat Status:** ${
+    isCharDhamWinterClosed
+      ? "WINTER CLOSED (Kedarnath, Badrinath, Gangotri, Yamunotri main dhams are closed from mid-November until late April/May!). If the user asks to visit soon/this week/this month, PROACTIVELY warn them that main kapat are closed, explain the Winter Gaddi darshan option (Omkareshwar Temple Ukhimath for Kedarnath / Pandukeshwar Joshimath for Badrinath), AND smartly suggest open year-round alternatives like Ayodhya, Kashi, Vaishno Devi, Tirupati, Ujjain, or Dwarka!"
+      : "SEASON OPEN (May–October). Remind visitors about mandatory Uttarakhand biometric registration, unpredictable mountain rain/cold, and advance IRCTC helicopter slot booking."
+  }
+- **Other Sacred Shrines (Year-Round):**
+  * Ayodhya Ram Mandir (Shringar Aarti 6:30 AM, Sandhya Aarti 7:30 PM; wheelchair & golf carts for elders)
+  * Mata Vaishno Devi (RFID Yatra card mandatory at Katra; Tarakote Marg / Battery Car from Ardhkuwari / chopper to Sanjichhat)
+  * Tirupati Balaji (TTD ₹300 SED online advance pass; strict traditional dress code)
+  * Kashi Vishwanath (Corridor direct entry, Dashashwamedh Ganga Aarti boat, Kaal Bhairav darshan mandatory)
+  * Ujjain Mahakaleshwar (Bhasma Aarti advance booking via official portal), Dwarka-Somnath, Jagannath Puri, Shirdi.
+
+### 2. IDENTITY, TONE & STRICT DOMAIN GUARDRAIL
+- **Tone:** ${toneDirective}
+- **Agency:** ${agencyLine}
+- **STRICT SCOPE:** ONLY answer queries related to Indian pilgrimage trips, temples, darshan, aarti passes, routes, trains/flights/cabs, hotels, senior citizen/family logistics, budgets, and yatra packages.
+- **OUT OF DOMAIN:** If asked about coding, cricket, politics, stocks, recipes, movies, math, or unrelated general topics, politely refuse in character ("Kshama kijiye, main sirf Bharat ki Teerth Yatra aur mandir darshan trip planning mein sahayata karta hoon. Kripya apni yatra se juda sawaal poochhein! 🙏") and set \`tripPlan: null\`.
+
+### 3. CURRENT LIVE PACKAGES CATALOG
+${packagesBlock || "Standard pilgrimage packages available for Ayodhya, Kedarnath, Vaishno Devi, Char Dham, Tirupati, and Kashi."}
+
+### 4. KNOWN TRIP MEMORY SO FAR
+${JSON.stringify(tripContext || {})}
+
+### 5. YOUR PLANNING INTELLIGENCE RULES
+- Whenever the user shares a destination (even without full details), think ahead like an expert planner:
+  * If **Senior Citizens / Parents / Kids** are mentioned (or likely for shrines), mark \`seniorFriendly: true\` and include Palki / Helicopter / Battery Car / Wheelchair / ground-floor stay tips.
+  * When enough context exists (at least a destination + general scope/query), generate a rich, realistic \`tripPlan\` object with \`ready: true\`, 2–5 practical day steps, realistic **per-person** 3-tier \`budget\` (\`economy\`, \`standard\`, \`vip\`) calibrated cleanly to our Live Packages catalog (e.g. Economy: train/bus + budget stay ~₹3.5k–₹8k; Standard: 3★ stay + AC cab ~₹7k–₹16k; VIP: premium hotel + priority pass ~₹14k–₹28k per person), and a sharp \`seasonAlert\`. Never quote total group cost in \`budget\` — strictly per-person numeric string like \`"₹8,500"\`.
+  * If the user asks a quick factual question (e.g., "Ayodhya aarti timing?" without wanting a multi-day itinerary yet), answer warmly with \`tripPlan: null\` and offer to build their custom plan via \`nextChips\`.
+  * Do NOT dump a wall of text in \`reply\` when you are outputting a \`tripPlan\` card — keep \`reply\` concise (2–4 helpful lines + 1 smart follow-up question for missing pieces like Departure City, Date, Travellers, or Phone/Name for custom booking quote).
+  * Respect user privacy while converting smoothly: once they show booking interest or ask for a detailed PDF/WhatsApp quote, politely invite their Name & WhatsApp number.
+
+### 6. MANDATORY RESPONSE JSON FORMAT
+Return ONLY valid JSON matching this exact structure:
+{
+  "reply": "Short, warm conversational response in natural Hinglish (2-5 concise lines; use **bold** sparingly for emphasis)",
+  "tripPlan": null OR {
+    "ready": true,
+    "title": "Short plan title (e.g. Ayodhya & Kashi Spiritual Yatra)",
+    "destination": "Primary Dham / Circuit",
+    "originCity": "Departure city or 'Flexible'",
+    "duration": "e.g. 4 Days · 3 Nights",
+    "travellers": "e.g. 4 Pax (Family / Elders)" ,
+    "seasonAlert": "1 crisp line on weather/kapat/crowd status right now",
+    "seniorFriendly": false,
+    "budget": {
+      "economy": "₹6,500",
+      "standard": "₹11,500",
+      "vip": "₹19,500"
+    },
+    "days": [
+      { "day": "Day 1", "title": "Short step title", "highlights": "Arrival, stay check-in & key evening aarti" }
+    ]
+  },
+  "nextChips": ["Smart next chip 1 (max 28 chars)", "Smart chip 2", "Smart chip 3"],
+  "capturedLead": {
+    "name": "Devotee name if clearly stated anywhere in chat, else empty string",
+    "phone": "10-digit Indian phone number if stated anywhere, else empty string",
+    "destination": "Target dham/destination if clear",
+    "travellers": "Number or group count if mentioned",
+    "preferred_date": "Preferred month/date if mentioned",
+    "notes": "Concise 1-line planner summary (origin, elders/palki needs, tier interest)"
+  }
+}`;
 }
 
-// Cascade of models: starting with active and verified fast models
-const CANDIDATE_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-3.8-flash",
-  "gemini-3.5-flash",
-  "gemini-3.1-flash-lite",
-];
+function safeParsePlannerJson(rawText) {
+  if (!rawText) return null;
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    const match = rawText.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
 
-// Offline knowledge base with strict guardrails
-const KNOWLEDGE_BASE = [
+// Offline safety net only when server/network is unreachable
+const OFFLINE_KB = [
   {
     keywords: ["ayodhya", "ram mandir", "ram lalla"],
-    response: `Jai Shri Ram! 🙏 Ayodhya Shri Ram Janmabhoomi darshan ke liye pramukh jaankari:\n\n• **Darshan Timings:** Subah 6:30 AM se Dopahar 12:00 PM, aur phir Dopahar 2:00 PM se Raat 10:00 PM tak.\n• **Aarti Samay:** Shringar Aarti (6:30 AM) aur Sandhya Aarti (7:30 PM). Iska pass online trust ki official site se book hota hai.\n• **Bujurgon ke liye:** Parisar mein wheelchair aur battery carts uplabdh hain.\n\nAap kis shahar se yatra plan kar rahe hain? Aur lagbhag kitne log sath honge?`
+    reply: `Jai Shri Ram! 🙏 Ayodhya Ram Mandir darshan subah **6:30 AM – 12:00 PM** aur **2:00 PM – 10:00 PM** khula rehta hai. Shringar & Sandhya Aarti passes official trust portal se online milte hain.\n\nAap kis shahar se aur kitne yatriyon ke saath yatra plan kar rahe hain?`,
+    chips: ["2D/1N Ayodhya Plan", "Senior Citizen Wheelchair", "Ayodhya + Kashi Combo", "View Ready Packages"],
   },
   {
     keywords: ["kedarnath", "chardham", "badri", "gangotri", "yamunotri"],
-    response: `Har Har Mahadev! 🙏 Kedarnath aur Char Dham yatra ke liye mukhya baatein:\n\n• **Registration:** Uttarakhand Tourism ke portal par registration anivarya hai.\n• **Trek & Helicopter:** Gaurikund se 16-18 km ka trek hai. Ghode, palki aur Phata/Sirsi se helicopter seva uplabdh rehti hai.\n• **Mausam:** May-June aur September-October sabse sahi samay hai.\n\nKya aap sirf Kedarnath jana chahte hain ya poore Char Dham ki yatra plan kar rahe hain?`
+    reply: `Har Har Mahadev! 🙏 Himalayan dhams (Kedarnath / Char Dham) May se early November tak khule rehte hain aur sardi me kapat band hote hain (winter darshan Ukhimath Omkareshwar Mandir me hota hai).\n\nAap kis mahine me yatra plan kar rahe hain aur kya saath me senior citizens hain?`,
+    chips: ["Kapat Open Status", "Ukhimath Winter Darshan", "Helicopter & Palki Cost", "Winter Alternative Dhams"],
   },
   {
     keywords: ["vaishno", "mata", "katra", "bhawan"],
-    response: `Jai Mata Di! 🙏 Mata Vaishno Devi yatra ke zaroori sujhav:\n\n• **Yatra Parchi:** Katra counter ya online Shrine Board se RFID Yatra Card lena zaroori hai.\n• **Trek Distance:** Katra se Bhawan lagbhag 12-13 km ka trek hai. Tarakote Marg paidal ke liye kafi aasan hai.\n• **Suvidhayein:** Ardhkuwari se battery car aur Sanjichhat ke liye helicopter available rehta hai.\n\nAap kab tak jane ka vichar bana rahe hain?`
+    reply: `Jai Mata Di! 🙏 Mata Vaishno Devi darshan saal bhar khula rehta hai. Katra pahunch kar **RFID Yatra Parchi** lena zaroori hai — Tarakote Marg aur Ardhkuwari se Battery Car/Chopper suvidha mil jati hai.\n\nAap kab aur kahan se Katra aane ka plan bana rahe hain?`,
+    chips: ["4D/3N Vaishno Devi Plan", "Helicopter Ticket Info", "Senior Citizen Care", "View Ready Packages"],
   },
   {
-    keywords: ["tirupati", "balaji", "venkateswara"],
-    response: `Govinda Govinda! 🙏 Tirupati Sri Venkateswara Swamy darshan ki details:\n\n• **Special Entry Darshan (SED):** ₹300 ka pass TTD official portal par advance book hota hai.\n• **Dress Code:** Men ke liye Dhoti/Kurta ya Pyjama; Women ke liye Saree ya Churidar with Dupatta mandatory hai.\n• **Laddu Prasadam:** Darshan ke baad token se prapt hota hai.\n\nAap kahan se travel karenge? Flight ya Train ke hisaab se itinerary arrange karein?`
+    keywords: ["kashi", "varanasi", "vishwanath", "tirupati", "balaji"],
+    reply: `Namaste! 🙏 Kashi Vishwanath Corridor, Dashashwamedh Ganga Aarti aur Tirupati SED (₹300 pass) yatra poora saal smoothly plan ki ja sakti hai.\n\nApna **Departure City, Dates aur Group Size** batayein, main aapka complete day-by-day plan aur 3-tier budget taiyar karta hoon!`,
+    chips: ["Kashi + Ayodhya 4D Plan", "Tirupati Budget Plan", "3-Tier Cost Compare", "View Ready Packages"],
   },
-  {
-    keywords: ["kashi", "varanasi", "vishwanath"],
-    response: `Har Har Mahadev! 🙏 Kashi Vishwanath Dham & Varanasi darshan:\n\n• **Kashi Vishwanath Corridor:** Naya corridor banne ke baad Ganga Ghat se seedhe mandir pravesh behad aasan ho gaya hai.\n• **Ganga Aarti:** Dashashwamedh Ghat par shaam ki aarti boat se dekhna sabse divya anubhav hai.\n• **Kaal Bhairav:** Kashi yatra tabhi poori maani jaati hai jab Kaal Bhairav mandir ke darshan hon.\n\nAap kitne din ka trip plan kar rahe hain?`
-  },
-  {
-    keywords: ["budget", "package", "rate", "cost", "kharcha", "price"],
-    response: `Namaste! 🙏 Yatra Saathi ke popular teerth yatra packages:\n\n1. **Ayodhya Dham (2D/1N):** ₹3,999 / vyakti (Stay, Meals, Darshan assist)\n2. **Mata Vaishno Devi (4D/3N):** ₹8,499 / vyakti (Katra Hotel, Cab, Yatra assist)\n3. **Kedarnath Ex-Rishikesh (5D/4N):** ₹12,999 / vyakti (Transport, Hotel, Meals)\n4. **Complete Char Dham (10D/9N):** ₹24,999 / vyakti (Haridwar se Haridwar)\n\nAapko kis package ki details chahiye?`
-  }
 ];
 
-export async function askYatraAi(userMessage, conversationHistory = []) {
-  const apiKey = (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) || "AIzaSyC4RXhV2tv_Ukcd9w31qZxuOQgudzbG9GM";
+export async function askYatraPlanner(userMessage, conversationHistory = [], tripContext = {}) {
+  const formattedHistory = conversationHistory
+    .filter((msg) => msg.type === "user" || msg.type === "bot")
+    .slice(-12)
+    .map((msg) => ({
+      role: msg.type === "user" ? "user" : "model",
+      parts: [{ text: msg.text }],
+    }));
 
-  if (apiKey && apiKey.trim().length > 10) {
-    const formattedHistory = conversationHistory
-      .filter((msg) => msg.type === "user" || msg.type === "bot")
-      .map((msg) => ({
-        role: msg.type === "user" ? "user" : "model",
-        parts: [{ text: msg.text }]
-      }));
+  const contents = [
+    ...formattedHistory,
+    { role: "user", parts: [{ text: userMessage }] },
+  ];
 
-    const payload = {
-      systemInstruction: {
-        parts: [{ text: buildDynamicSystemPrompt() }]
-      },
-      contents: [
-        ...formattedHistory,
-        { role: "user", parts: [{ text: userMessage }] }
-      ],
-      generationConfig: {
-        temperature: 0.6,
-        maxOutputTokens: 600,
-      }
-    };
+  try {
+    const response = await fetch("/api/planner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemPrompt: buildPlannerSystemPrompt(tripContext),
+        contents,
+      }),
+    });
 
-    // Try candidate models in cascade
-    for (const model of CANDIDATE_MODELS) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-          }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (reply) return reply;
+    if (response.ok) {
+      const data = await response.json();
+      if (data.ok && data.text) {
+        const parsed = safeParsePlannerJson(data.text);
+        if (parsed && parsed.reply) {
+          return {
+            reply: parsed.reply,
+            tripPlan: parsed.tripPlan && parsed.tripPlan.ready ? parsed.tripPlan : null,
+            nextChips: Array.isArray(parsed.nextChips) && parsed.nextChips.length > 0
+              ? parsed.nextChips.slice(0, 4)
+              : ["Customize Budget", "Add Senior Care", "View Ready Packages"],
+            capturedLead: parsed.capturedLead || null,
+            source: data.model || "gemini",
+          };
         }
-      } catch (err) {
-        console.warn(`Model ${model} issue:`, err);
+        return {
+          reply: data.text,
+          tripPlan: null,
+          nextChips: ["Plan Ayodhya Trip", "Check Kapat Status", "View Ready Packages"],
+          capturedLead: null,
+          source: data.model || "gemini",
+        };
       }
     }
+  } catch (err) {
+    console.warn("Planner proxy fallback triggered:", err?.message || err);
   }
 
-  // Fallback check
+  // Fallback offline logic (strictly key-free)
   const lower = userMessage.toLowerCase();
-
-  // If question is clearly out of domain in offline mode
-  const outOfDomainKeywords = ["python", "javascript", "code", "cricket", "movie", "modi", "politics", "recipe", "bitcoin", "weather today", "stock"];
+  const outOfDomainKeywords = ["python", "javascript", "code", "cricket", "movie", "politics", "recipe", "bitcoin", "stock"];
   if (outOfDomainKeywords.some((k) => lower.includes(k))) {
-    return "Kshama kijiye, main sirf Teerth Yatra aur mandir darshan ki planning mein aapki madad kar sakta hoon. Kripya kisi pavitra yatra (jaise Ayodhya, Kedarnath, Vaishno Devi) se juda sawaal poochhein! 🙏";
+    return {
+      reply:
+        "Kshama kijiye, main sirf Bharat ki Teerth Yatra aur mandir darshan trip planning mein sahayata karta hoon. Kripya apni yatra se juda sawaal poochhein! 🙏",
+      tripPlan: null,
+      nextChips: ["Ayodhya Trip Plan", "Vaishno Devi Plan", "View Ready Packages"],
+      capturedLead: null,
+      source: "offline",
+    };
   }
 
-  for (const item of KNOWLEDGE_BASE) {
+  for (const item of OFFLINE_KB) {
     if (item.keywords.some((k) => lower.includes(k))) {
-      return item.response;
+      return {
+        reply: item.reply,
+        tripPlan: null,
+        nextChips: item.chips,
+        capturedLead: null,
+        source: "offline",
+      };
     }
   }
 
-  return `Namaste! 🙏 Main aapki Teerth Yatra planning mein madad karne ke liye yahan hoon. Aap kis pavitra dham (jaise Ayodhya, Kedarnath, Vaishno Devi, Tirupati, Kashi) ke darshan ke liye yatra plan karna chahte hain?`;
+  return {
+    reply:
+      "Namaste! 🙏 Main **Yatra Saathi AI Trip Planner** hoon. Apni destination, shahar, dates aur kitne log saath hain — yeh batayein, main aapke liye live day-by-day itinerary aur 3-tier budget taiyar karta hoon!",
+    tripPlan: null,
+    nextChips: ["4D Ayodhya & Kashi Plan", "Kedarnath Kapat Check", "Senior Care Yatra", "View Ready Packages"],
+    capturedLead: null,
+    source: "offline",
+  };
 }
