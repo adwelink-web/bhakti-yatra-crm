@@ -60,10 +60,15 @@ export default function Chatbot({ onSelectPackage }) {
   ]);
 
   const bodyRef = useRef(null);
+  const chipsRef = useRef(null);
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
+
+  useEffect(() => {
+    chipsRef.current?.scrollTo({ left: 0, behavior: "smooth" });
+  }, [chips]);
 
   const addMessage = (type, text, extra = {}) => {
     const msg = { type, text, time: formatTime(), id: `${Date.now()}-${Math.random()}`, ...extra };
@@ -170,7 +175,9 @@ export default function Chatbot({ onSelectPackage }) {
               Yatra Saathi AI
               <span className="verified-badge">Teerth Guide</span>
             </h3>
-            <p>● Always Online · Instant Devotional Assistant</p>
+            <p>
+              ● Online<span className="chat-subtitle-extra"> · Instant Devotional Assistant</span>
+            </p>
           </div>
         </div>
 
@@ -228,10 +235,10 @@ export default function Chatbot({ onSelectPackage }) {
       </div>
 
       {/* CHIPS */}
-      <div className="yatra-chips-container">
+      <div className="yatra-chips-container" ref={chipsRef}>
         {chips.map((chip, idx) => (
           <button
-            key={idx}
+            key={`${idx}-${chip}`}
             type="button"
             className="yatra-chip"
             onClick={(e) => {
@@ -248,11 +255,13 @@ export default function Chatbot({ onSelectPackage }) {
       <div className="yatra-chat-footer">
         <form className="yatra-input-wrapper" onSubmit={(e) => { e.preventDefault(); handleSend(); }}>
           <input
+            id="yatra-chat-input"
+            name="yatra-chat-input"
             className="yatra-input-field"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Kedarnath, Ayodhya ya darshan ke baare mein poochiye..."
+            placeholder="Apna yatra sawaal poochiye..."
             aria-label="Ask Yatra Saathi"
           />
           <button type="submit" className="yatra-send-btn" disabled={!input.trim() || loading} aria-label="Send message">
