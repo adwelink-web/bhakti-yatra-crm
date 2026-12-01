@@ -191,10 +191,11 @@ ${JSON.stringify(tripContext || {})}
 
 ### 5. PLANNING RULES
 - If **Senior Citizens / Elderly Parents / Kids** are mentioned (or likely), set \`seniorFriendly: true\` and include wheelchair, battery car, palki, helicopter, or ground-floor room tips.
-- Whenever a destination is clear and a trip plan helps, return \`tripPlan\` with \`ready: true\`, 2–5 realistic day entries, and realistic **PER-PERSON** package prices (\`economy\`, \`standard\`, \`vip\`) matching our catalog:
+- Whenever a destination is clear and a trip plan helps, return \`tripPlan\` with \`ready: true\`, 2–5 realistic day entries, and realistic **PER-PERSON** package prices (\`economy\`, \`standard\`, \`vip\`) — **NEVER multiply prices by the group size** (even for 2 or 4 people, always output the single per-person rate matching our catalog):
   * 2–4 Days (Ayodhya / Varanasi / Vaishno Devi / Tirupati): economy \`"₹5,499"\`, standard \`"₹9,999"\`, vip \`"₹17,999"\`
   * 5–7 Days (Kedarnath / Badrinath): economy \`"₹11,999"\`, standard \`"₹16,999"\`, vip \`"₹28,999"\`
   * 8–10+ Days (Complete Char Dham): economy \`"₹21,999"\`, standard \`"₹29,999"\`, vip \`"₹44,999"\`
+- If SAVED TRIP DETAILS already has \`activePlanSent: true\` and the user is only sharing their name, phone number, callback request, or asking a brief follow-up without requesting a new destination or itinerary change, set \`tripPlan: null\` so you do not repeat the same trip card again.
 - Set \`originCity\` to the traveller's actual starting city (e.g. \`"Mumbai"\`, \`"Delhi"\`) or \`"Flexible"\` if not given. Never prefix it with \`"Ex-"\`.
 - Keep every suggestion chip in \`nextChips\` short (under 28 characters) in plain English.
 - Never promise a "PDF" — offer to share the plan on **WhatsApp** or arrange a callback from the team.

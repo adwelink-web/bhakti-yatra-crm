@@ -114,6 +114,9 @@ export default function CrmDashboard({ onSwitchToChat }) {
   const [activeTab, setActiveTab] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const viewBodyRef = useRef(null);
+  const dirtyNotesRef = useRef({});
+  const noteTimersRef = useRef({});
+  const noteLatestRef = useRef({});
 
   // Reset scroll position when switching tabs
   useEffect(() => {
@@ -174,8 +177,11 @@ export default function CrmDashboard({ onSwitchToChat }) {
   const loadData = useCallback(async () => {
     setLoading(true);
     const [leadsData, packagesData] = await Promise.all([fetchLeads(), fetchPackages()]);
-    const statsData = await getLeadStats(leadsData);
-    setLeads(leadsData);
+    const mergedLeads = leadsData.map((l) =>
+      dirtyNotesRef.current[l.id] ? { ...l, notes: noteLatestRef.current[l.id] } : l
+    );
+    const statsData = await getLeadStats(mergedLeads);
+    setLeads(mergedLeads);
     setStats(statsData);
     setPackagesList(packagesData);
     fetch("/api/whatsapp-config")
@@ -189,7 +195,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 12000);
+    const interval = setInterval(loadData, 20000);
     return () => clearInterval(interval);
   }, [loadData]);
 
@@ -204,12 +210,32 @@ export default function CrmDashboard({ onSwitchToChat }) {
     getLeadStats().then(setStats);
   };
 
-  const handleUpdateNotes = async (id, notes) => {
-    await updateLead(id, { notes });
-    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, notes } : l)));
-    if (inspectingLead?.id === id) {
-      setInspectingLead((prev) => ({ ...prev, notes }));
+  const flushNoteSave = async (id) => {
+    if (noteTimersRef.current[id]) {
+      clearTimeout(noteTimersRef.current[id]);
+      delete noteTimersRef.current[id];
     }
+    if (!dirtyNotesRef.current[id]) return;
+    const latestText = noteLatestRef.current[id] ?? "";
+    await updateLead(id, { notes: latestText });
+    if (noteLatestRef.current[id] === latestText) {
+      delete dirtyNotesRef.current[id];
+    }
+  };
+
+  const handleUpdateNotes = (id, notes) => {
+    dirtyNotesRef.current[id] = true;
+    noteLatestRef.current[id] = notes;
+
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, notes } : l)));
+    setInspectingLead((prev) => (prev?.id === id ? { ...prev, notes } : prev));
+
+    if (noteTimersRef.current[id]) {
+      clearTimeout(noteTimersRef.current[id]);
+    }
+    noteTimersRef.current[id] = setTimeout(() => {
+      flushNoteSave(id);
+    }, 500);
   };
 
   const handleConfirmDeleteLead = async () => {
@@ -655,7 +681,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   </div>
                 </div>
 
-                {/* 3. In Discussion */}
+                {/* 3. Contacted */}
                 <div
                   className="metric-card contacted interactive"
                   onClick={() => {
@@ -665,7 +691,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   }}
                 >
                   <div className="metric-card-header">
-                    <span className="metric-title">In Discussion</span>
+                    <span className="metric-title">Contacted</span>
                     <div className="metric-icon-wrap">
                       <ChatIcon size={15} />
                     </div>
@@ -673,7 +699,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   <span className="metric-value">{stats.contacted || 0}</span>
                   <span className="metric-footer">Details & rates shared</span>
                   <div className="metric-card-action-hint">
-                    <span>Show In Discussion</span>
+                    <span>Show Contacted</span>
                     <ArrowRightIcon size={13} />
                   </div>
                 </div>
@@ -1112,6 +1138,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                             title={lead.notes || ""}
                             placeholder="Add note..."
                             onChange={(e) => handleUpdateNotes(lead.id, e.target.value)}
+                            onBlur={() => flushNoteSave(lead.id)}
                           />
                         </td>
                         <td style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)", whiteSpace: "nowrap" }}>
@@ -1219,7 +1246,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                                 value={lead.status || "new"}
                                 onChange={(e) => handleUpdateStatus(lead.id, e.target.value)}
                               >
-                                <option value="new">New Lead</option>
+                                <option value="new">New</option>
                                 <option value="contacted">Contacted</option>
                                 <option value="booked">Booked</option>
                                 <option value="cancelled">Cancelled</option>
@@ -1569,8 +1596,8 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   onChange={(e) => handleUpdateStatus(inspectingLead.id, e.target.value)}
                 >
                   <option value="new">New</option>
-                  <option value="contacted">In Discussion</option>
-                  <option value="booked">Confirmed Booking</option>
+                  <option value="contacted">Contacted</option>
+                  <option value="booked">Booked</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
               </div>
@@ -1583,6 +1610,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                   placeholder="Add customer requests, room needs, or call notes..."
                   value={inspectingLead.notes || ""}
                   onChange={(e) => handleUpdateNotes(inspectingLead.id, e.target.value)}
+                  onBlur={() => flushNoteSave(inspectingLead.id)}
                 />
               </div>
 

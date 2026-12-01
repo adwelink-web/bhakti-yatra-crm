@@ -245,15 +245,23 @@ export default function Chatbot({ onSelectPackage }) {
   const syncLeadFromPlanner = async (aiLead, allMessages) => {
     if (liveSettings.auto_extract === false) return;
 
-    const fallback = extractLeadFallback(allMessages);
+    const fallback = !aiLead?.name || !aiLead?.phone ? extractLeadFallback(allMessages) : null;
     const merged = {
-      name: aiLead?.name || fallback?.name || tripContext.name || "",
-      phone: aiLead?.phone || fallback?.phone || tripContext.phone || "",
-      destination: aiLead?.destination || tripContext.destination || "",
-      travellers: aiLead?.travellers || tripContext.travellers || "",
-      preferred_date: aiLead?.preferred_date || tripContext.preferred_date || "",
-      notes: aiLead?.notes || tripContext.notes || "",
+      name: aiLead?.name?.trim() || tripContext.name || fallback?.name || "",
+      phone: aiLead?.phone?.trim() || tripContext.phone || fallback?.phone || "",
+      destination: aiLead?.destination?.trim() || tripContext.destination || "",
+      travellers: aiLead?.travellers?.trim() || tripContext.travellers || "",
+      preferred_date: aiLead?.preferred_date?.trim() || tripContext.preferred_date || "",
+      notes: aiLead?.notes?.trim() || tripContext.notes || "",
     };
+
+    const hasNewChange =
+      merged.name !== (tripContext.name || "") ||
+      merged.phone !== (tripContext.phone || "") ||
+      merged.destination !== (tripContext.destination || "") ||
+      merged.travellers !== (tripContext.travellers || "") ||
+      merged.preferred_date !== (tripContext.preferred_date || "") ||
+      merged.notes !== (tripContext.notes || "");
 
     if (merged.name || merged.phone || merged.destination) {
       setTripContext((prev) => ({
@@ -262,7 +270,7 @@ export default function Chatbot({ onSelectPackage }) {
       }));
     }
 
-    if (merged.name || merged.phone) {
+    if ((merged.name || merged.phone) && (!savedLeadId || hasNewChange)) {
       const alreadyHadPhone = !!tripContext.phone;
       const saved = await saveOrUpdateChatLead(savedLeadId, merged);
       if (saved?.id) {
@@ -317,6 +325,7 @@ export default function Chatbot({ onSelectPackage }) {
         setActivePlan(result.tripPlan);
         setTripContext((prev) => ({
           ...prev,
+          activePlanSent: true,
           destination: result.tripPlan.destination || prev.destination,
           originCity: result.tripPlan.originCity || prev.originCity,
           travellers: result.tripPlan.travellers || prev.travellers,

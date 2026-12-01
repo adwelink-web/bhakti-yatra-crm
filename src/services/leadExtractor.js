@@ -15,7 +15,9 @@ export function extractLeadFallback(messages = []) {
   if (!userTexts.trim()) return null;
 
   const phoneMatch = userTexts.match(/\b([6-9]\d{9})\b/);
-  const nameMatch = userTexts.match(/(?:mera naam|my name|naam hai|name is)\s+([A-Za-z\u0900-\u097F\s]{2,30})/i);
+  const nameMatch = userTexts.match(
+    /\b(?:my\s+name\s+is|mera\s+naam(?:\s+hai)?|naam\s+hai|this\s+is|i\s+am)\s+([A-Za-z\u0900-\u097F]+(?:\s+[A-Za-z\u0900-\u097F]+){0,2}?)(?=\s*(?:[,.\n!?]|and\b|or\b|my\b|phone\b|whatsapp\b|number\b|mobile\b|calling\b|from\b|$))/i
+  );
 
   if (phoneMatch || nameMatch) {
     return {

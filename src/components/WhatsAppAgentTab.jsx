@@ -133,7 +133,7 @@ export default function WhatsAppAgentTab({
     const timer = setInterval(() => {
       loadConfig(true);
       loadSessions(activePhoneRef.current, true);
-    }, 10000);
+    }, 20000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
