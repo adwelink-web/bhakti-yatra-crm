@@ -548,21 +548,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
               <div className="overview-sync-ribbon">
                 <div className="sync-ribbon-left">
                   {getStorageInfo().isCloud ? (
-                    <span className="sync-badge cloud" title="Connected to Supabase PostgreSQL">
+                    <span className="sync-badge cloud" title="Cloud Database Synchronized">
                       <span className="sync-dot live" />
-                      <span>Supabase Cloud DB Active</span>
+                      <span>Cloud Database Connected</span>
                     </span>
                   ) : (
-                    <span
-                      className="sync-badge local interactive-badge"
-                      onClick={() => setActiveTab("settings")}
-                      title="Click to configure Supabase Cloud in Settings"
-                    >
+                    <span className="sync-badge local" title="Standalone Browser Storage">
                       <span className="sync-dot pulse" />
                       <span>Local Storage Mode</span>
-                      <span className="sync-cta-link">
-                        Connect Cloud <ArrowRightIcon size={12} />
-                      </span>
                     </span>
                   )}
                   <span className="sync-time-label">

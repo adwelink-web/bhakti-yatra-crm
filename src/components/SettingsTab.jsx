@@ -2,15 +2,12 @@ import { useState } from "react";
 import {
   reseedLocalLeads,
   clearAllLocalLeads,
-  testSupabaseConnection,
-  syncLocalLeadsToSupabase,
+  getStorageInfo,
 } from "../services/databaseService";
 import { resetPackages } from "../services/packageService";
 import {
   AlertIcon,
   BuildingIcon,
-  CloudIcon,
-  CodeIcon,
   DatabaseIcon,
   DownloadIcon,
   LockIcon,
@@ -84,21 +81,13 @@ export default function SettingsTab({
     }
   });
 
-  // 4. Supabase Cloud Configuration State
-  const [supabaseUrl, setSupabaseUrl] = useState(
-    () => localStorage.getItem("yatra_supabase_url") || import.meta.env.VITE_SUPABASE_URL || ""
-  );
-  const [supabaseKey, setSupabaseKey] = useState(
-    () => localStorage.getItem("yatra_supabase_key") || import.meta.env.VITE_SUPABASE_ANON_KEY || ""
-  );
-  const [showSqlGuide, setShowSqlGuide] = useState(false);
-  const [dbTesting, setDbTesting] = useState(false);
-
   // Active section filter
   const [activeSection, setActiveSection] = useState("all");
 
   // Styled Confirmation Modal state (replaces window.confirm)
   const [confirmAction, setConfirmAction] = useState(null); // "reseed" | "resetPackages" | "factoryReset" | null
+
+  const storageInfo = getStorageInfo();
 
   // Handler: Update Admin PIN
   const handleUpdatePin = (e) => {
@@ -135,44 +124,6 @@ export default function SettingsTab({
     e.preventDefault();
     localStorage.setItem("yatra_bot_settings", JSON.stringify(botConfig));
     showToast("AI Assistant preferences saved & synced.");
-  };
-
-  // Handler: Save Supabase Cloud Config
-  const handleSaveSupabaseConfig = (e) => {
-    e.preventDefault();
-    if (supabaseUrl) localStorage.setItem("yatra_supabase_url", supabaseUrl.trim());
-    if (supabaseKey) localStorage.setItem("yatra_supabase_key", supabaseKey.trim());
-    showToast("Cloud database configuration updated.");
-  };
-
-  // Handler: Test DB Connection
-  const handleTestDb = async () => {
-    setDbTesting(true);
-    const result = await testSupabaseConnection(supabaseUrl, supabaseKey);
-    setDbTesting(false);
-    if (result.success) {
-      if (result.tableMissing) {
-        setShowSqlGuide(true);
-        showToast("Connected! Please create the 'leads' table using the SQL setup guide.");
-      } else {
-        showToast(result.message);
-      }
-    } else {
-      showToast(result.message);
-    }
-  };
-
-  // Handler: Sync Local Leads to Supabase
-  const handleSyncToCloud = async () => {
-    setDbTesting(true);
-    const res = await syncLocalLeadsToSupabase();
-    setDbTesting(false);
-    if (res.success) {
-      showToast(`Successfully synced ${res.count} leads to Supabase Cloud.`);
-      if (onReloadData) onReloadData();
-    } else {
-      showToast("Cloud sync failed: " + res.message);
-    }
   };
 
   // Handler: Export Backup JSON
@@ -258,7 +209,7 @@ export default function SettingsTab({
             <SettingsIcon size={20} className="header-title-icon" />
             <span>System & Agency Settings</span>
           </h2>
-          <p>Manage administrator security, agency profile, AI parameters, and cloud database synchronization.</p>
+          <p>Manage administrator security, agency branding, AI trip planner settings, and CRM backups.</p>
         </div>
         <div className="settings-header-actions">
           <button className="btn-lock-session" onClick={onLockDashboard} title="Lock Admin Session">
@@ -296,13 +247,6 @@ export default function SettingsTab({
         >
           <SparklesIcon size={14} />
           <span>AI Persona</span>
-        </button>
-        <button
-          className={`settings-nav-pill ${activeSection === "database" ? "active" : ""}`}
-          onClick={() => setActiveSection("database")}
-        >
-          <CloudIcon size={14} />
-          <span>Cloud Sync</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "backup" ? "active" : ""}`}
@@ -489,7 +433,7 @@ export default function SettingsTab({
                 </span>
                 <div>
                   <h4>AI Assistant & Persona Settings</h4>
-                  <p>Configure model engine, conversation tone, and automated lead capture</p>
+                  <p>Configure planner tone, initial greeting, and automated lead capture</p>
                 </div>
               </div>
               <span className="status-badge badge-model">
@@ -536,7 +480,7 @@ export default function SettingsTab({
                   value={botConfig.welcomeMsg}
                   onChange={(e) => setBotConfig({ ...botConfig, welcomeMsg: e.target.value })}
                   className="input-pro textarea-pro"
-                  placeholder="Initial greeting message presented to devotees when opening the chatbot..."
+                  placeholder="Initial greeting message presented to devotees when opening the planner..."
                 />
               </div>
 
@@ -549,125 +493,7 @@ export default function SettingsTab({
           </div>
         )}
 
-        {/* ================= CARD 4: SUPABASE CLOUD SYNC ================= */}
-        {(activeSection === "all" || activeSection === "database") && (
-          <div className="settings-card-pro">
-            <div className="settings-card-pro-header">
-              <div className="settings-card-pro-title">
-                <span className="card-pro-icon">
-                  <CloudIcon size={18} />
-                </span>
-                <div>
-                  <h4>Database & Cloud Synchronization</h4>
-                  <p>Enterprise Supabase PostgreSQL cloud sync & resilient local storage status</p>
-                </div>
-              </div>
-              <span className={`status-badge ${supabaseUrl ? "badge-success" : "badge-warning"}`}>
-                <span className={`badge-dot ${supabaseUrl ? "green" : "amber"}`} />
-                {supabaseUrl ? "Cloud DB Configured" : "Local Browser Mode"}
-              </span>
-            </div>
-
-            <form onSubmit={handleSaveSupabaseConfig} className="settings-card-body">
-              <div className="settings-form-row">
-                <div className="form-group-pro" style={{ flex: 1.2 }}>
-                  <label>Supabase Project URL</label>
-                  <input
-                    type="text"
-                    value={supabaseUrl}
-                    onChange={(e) => setSupabaseUrl(e.target.value)}
-                    placeholder="https://xyzcompany.supabase.co"
-                    className="input-pro"
-                  />
-                </div>
-                <div className="form-group-pro" style={{ flex: 1.2 }}>
-                  <label>Supabase Anon Key</label>
-                  <input
-                    type="password"
-                    value={supabaseKey}
-                    onChange={(e) => setSupabaseKey(e.target.value)}
-                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                    className="input-pro"
-                  />
-                </div>
-              </div>
-
-              <div className="db-status-banner">
-                <div className="db-status-left">
-                  <div className="db-dot-live" />
-                  <div>
-                    <strong>Storage Engine:</strong>{" "}
-                    {supabaseUrl ? "Dual Sync (Supabase PostgreSQL + Local Cache)" : "Local Storage Mode (High-Speed & Resilient)"}
-                    <div style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)" }}>
-                      Total Cached Leads: <strong>{leads.length}</strong> · Active Pilgrimage Packages:{" "}
-                      <strong>{packagesList.length}</strong>
-                    </div>
-                  </div>
-                </div>
-                <div className="db-status-right">
-                  <button
-                    type="button"
-                    className="btn-pro-outline"
-                    onClick={handleTestDb}
-                    disabled={dbTesting}
-                  >
-                    <ZapIcon size={14} />
-                    <span>{dbTesting ? "Testing..." : "Test Connection"}</span>
-                  </button>
-                  {supabaseUrl && (
-                    <button
-                      type="button"
-                      className="btn-pro-outline"
-                      onClick={handleSyncToCloud}
-                      disabled={dbTesting}
-                      title="Sync all current leads to Supabase"
-                    >
-                      <CloudIcon size={14} />
-                      <span>Sync Leads</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-pro-outline"
-                    onClick={() => setShowSqlGuide(!showSqlGuide)}
-                  >
-                    <CodeIcon size={14} />
-                    <span>{showSqlGuide ? "Hide SQL Setup" : "View SQL Setup"}</span>
-                  </button>
-                </div>
-              </div>
-
-              {showSqlGuide && (
-                <div className="sql-guide-box">
-                  <div className="sql-guide-title">
-                    <span>SQL Table Schema (Run inside Supabase SQL Editor):</span>
-                  </div>
-                  <pre className="sql-code-block">
-{`CREATE TABLE leads (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT,
-  phone TEXT,
-  destination TEXT,
-  travellers TEXT,
-  preferred_date TEXT,
-  status TEXT DEFAULT 'new',
-  notes TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);`}
-                  </pre>
-                </div>
-              )}
-
-              <div className="settings-card-footer">
-                <button type="submit" className="btn-pro-primary">
-                  Save Cloud Config
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {/* ================= CARD 5: DATA MANAGEMENT & BACKUP ================= */}
+        {/* ================= CARD 4: DATA MANAGEMENT & BACKUP ================= */}
         {(activeSection === "all" || activeSection === "backup") && (
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
@@ -680,9 +506,29 @@ export default function SettingsTab({
                   <p>Download full JSON backup, restore previous data, or reset system defaults</p>
                 </div>
               </div>
+              <span className={`status-badge ${storageInfo.isCloud ? "badge-success" : "badge-neutral"}`}>
+                <span className={`badge-dot ${storageInfo.isCloud ? "green" : "amber"}`} />
+                {storageInfo.isCloud ? "Cloud DB Connected" : "Local Cache Active"}
+              </span>
             </div>
 
             <div className="settings-card-body">
+              <div className="db-status-banner" style={{ marginTop: 0, marginBottom: "18px" }}>
+                <div className="db-status-left">
+                  <div className="db-dot-live" />
+                  <div>
+                    <strong>Active Storage:</strong>{" "}
+                    {storageInfo.isCloud
+                      ? "Cloud Database Synchronized + Local Cache"
+                      : "Standalone Browser Storage"}
+                    <div style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)" }}>
+                      Total Cached Leads: <strong>{leads.length}</strong> · Active Pilgrimage Packages:{" "}
+                      <strong>{packagesList.length}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="backup-actions-grid">
                 {/* 1. Download Backup */}
                 <div className="backup-action-card">

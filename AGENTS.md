@@ -32,7 +32,7 @@ It has two cleanly separated routes (`src/App.jsx`):
     5. `settings`: Renders `SettingsTab`.
   - **Mobile Navigation**: Slide-in sidebar drawer (`<= 960px`) + fixed 1-thumb bottom navigation bar (`<= 640px`).
 - **`SettingsTab.jsx` / `SettingsTab.css`**:
-  - Admin PIN change, Agency Profile, AI Persona & welcome message settings (`yatra_bot_settings`), Supabase Cloud PostgreSQL connection/testing/sync, and JSON backup import/export & factory reset.
+  - Admin PIN change, Agency Profile, AI Persona & welcome message settings (`yatra_bot_settings`), read-only storage health indicator, and JSON backup import/export & factory reset. Supabase is wired cleanly via deployment environment variables (no manual DB credential UI in CRM).
 
 ### Services (`src/services/`) & Backend (`api/`)
 - **`api/planner.js` (Vercel Serverless Function + Vite Dev Proxy in `vite.config.js`)**:

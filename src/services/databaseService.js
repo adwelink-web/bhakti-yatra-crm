@@ -50,17 +50,11 @@ let cachedUrl = "";
 let cachedKey = "";
 
 /**
- * Get active Supabase client (from localStorage config or .env)
+ * Get active Supabase client (configured cleanly via environment variables)
  */
 export function getSupabase() {
-  const url =
-    localStorage.getItem("yatra_supabase_url") ||
-    import.meta.env.VITE_SUPABASE_URL ||
-    "";
-  const key =
-    localStorage.getItem("yatra_supabase_key") ||
-    import.meta.env.VITE_SUPABASE_ANON_KEY ||
-    "";
+  const url = import.meta.env.VITE_SUPABASE_URL || "";
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 
   if (!url || !key) return null;
 
@@ -80,14 +74,11 @@ export function getSupabase() {
 }
 
 /**
- * Check if cloud sync is currently configured
+ * Check if cloud sync is configured in environment
  */
 export function getStorageInfo() {
   const client = getSupabase();
-  const url =
-    localStorage.getItem("yatra_supabase_url") ||
-    import.meta.env.VITE_SUPABASE_URL ||
-    "";
+  const url = import.meta.env.VITE_SUPABASE_URL || "";
   return {
     isCloud: !!client,
     url: url ? url.replace(/^https?:\/\//, "").split(".")[0] : null,
