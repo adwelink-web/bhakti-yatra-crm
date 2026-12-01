@@ -79,13 +79,15 @@ function TripPlanCard({ plan, onRequestBooking }) {
     vip: "VIP Darshan",
   };
 
+  const originLabel = plan.originCity ? String(plan.originCity).replace(/^ex[\s:-]+/i, "").trim() : "";
+
   const handleShareWhatsApp = () => {
     const daysText = Array.isArray(plan.days)
       ? plan.days.map((d) => `• *${d.day} (${d.title}):* ${d.highlights}`).join("\n")
       : "";
     const msg =
       `🙏 *Custom AI Yatra Plan — ${plan.title || plan.destination}*\n\n` +
-      `📍 *Route:* ${plan.originCity || "Flexible"} ➔ ${plan.destination}\n` +
+      `📍 *Route:* ${originLabel || "Flexible"} ➔ ${plan.destination}\n` +
       `⏱️ *Duration:* ${plan.duration || "Custom"}\n` +
       `👥 *Group:* ${plan.travellers || "Family"}\n` +
       `💰 *Selected Tier (${tierLabels[selectedTier]}):* ${activePrice} / person\n\n` +
@@ -114,9 +116,9 @@ function TripPlanCard({ plan, onRequestBooking }) {
         </div>
         <h4>{plan.title || `${plan.destination} Yatra Plan`}</h4>
         <div className="plan-meta-row">
-          {plan.originCity && (
+          {originLabel && (
             <span>
-              <MapPinIcon size={11} /> Ex {plan.originCity}
+              <MapPinIcon size={11} /> Ex {originLabel}
             </span>
           )}
           {plan.duration && (
@@ -391,7 +393,7 @@ export default function Chatbot({ onSelectPackage }) {
             <SparklesIcon size={13} />
             <span className="trip-ribbon-text">
               <strong>{activePlan?.destination || tripContext.destination}</strong>
-              {activePlan?.originCity ? ` · Ex ${activePlan.originCity}` : ""}
+              {activePlan?.originCity ? ` · Ex ${String(activePlan.originCity).replace(/^ex[\s:-]+/i, "").trim()}` : ""}
               {activePlan?.duration ? ` · ${activePlan.duration}` : ""}
             </span>
           </div>

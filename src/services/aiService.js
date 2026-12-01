@@ -101,7 +101,9 @@ ${JSON.stringify(tripContext || {})}
       * 2–4 Days (Ayodhya / Kashi / Vaishno Devi / Tirupati): economy \`"₹5,499"\`, standard \`"₹9,999"\`, vip \`"₹17,999"\`
       * 5–7 Days (Do Dham / Kedarnath / Badrinath): economy \`"₹11,999"\`, standard \`"₹16,999"\`, vip \`"₹28,999"\`
       * 8–10+ Days (Complete Char Dham / Multi-circuit): economy \`"₹21,999"\`, standard \`"₹29,999"\`, vip \`"₹44,999"\`
+  * Always set \`originCity\` to the user's true departure city if mentioned (e.g. \`"Mumbai"\`, \`"Delhi"\`) — NEVER overwrite it with a catalog hub like \`"Ex Varanasi (Ex-Varanasi)"\`. Do not append redundant \`"Ex-..."\` prefixes inside \`originCity\`.
   * Write ALL \`reply\`, \`seasonAlert\`, \`days.title\`, \`days.highlights\`, and \`nextChips\` consistently in warm **natural Hinglish** (do not switch between pure English and Hinglish). Keep each chip concise (under 28 chars).
+  * NEVER promise to send a "PDF" — instead offer to send the custom itinerary via **WhatsApp** or arrange a coordinator callback.
   * If the user asks a quick factual question (e.g., "Ayodhya aarti timing?" without wanting a multi-day itinerary yet), answer warmly with \`tripPlan: null\` and offer to build their custom plan via \`nextChips\`.
   * Do NOT dump a wall of text in \`reply\` when you are outputting a \`tripPlan\` card — keep \`reply\` concise (2–4 helpful lines + 1 smart follow-up question for missing pieces like Departure City, Date, Travellers, or Phone/Name for custom booking quote).
   * Respect user privacy while converting smoothly: once they show booking interest or ask for a detailed PDF/WhatsApp quote, politely invite their Name & WhatsApp number.
@@ -220,13 +222,16 @@ export async function askYatraPlanner(userMessage, conversationHistory = [], tri
             source: data.model || "gemini",
           };
         }
-        return {
-          reply: data.text,
-          tripPlan: null,
-          nextChips: ["Plan Ayodhya Trip", "Check Kapat Status", "View Ready Packages"],
-          capturedLead: null,
-          source: data.model || "gemini",
-        };
+        // Guard against ever exposing raw/truncated JSON text in chat UI
+        if (!data.text.trim().startsWith("{") && !/"reply"\s*:/.test(data.text)) {
+          return {
+            reply: data.text,
+            tripPlan: null,
+            nextChips: ["Plan Ayodhya Trip", "Check Kapat Status", "View Ready Packages"],
+            capturedLead: null,
+            source: data.model || "gemini",
+          };
+        }
       }
     }
   } catch (err) {

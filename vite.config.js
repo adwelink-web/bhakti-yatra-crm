@@ -1,10 +1,10 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import { callGeminiPlanner } from "./api/planner.js";
+import { runPlannerRequest } from "./api/planner.js";
 
 /**
- * Local Vite dev middleware mirroring Vercel's /api/planner function
- * so local development uses the exact same secure server-side API contract.
+ * Local Vite dev middleware sharing the exact same runPlannerRequest
+ * engine used by the Vercel Serverless Function in production.
  */
 function localPlannerMiddleware(apiKey) {
   return {
@@ -28,19 +28,7 @@ function localPlannerMiddleware(apiKey) {
             return;
           }
 
-          const payload = {
-            systemInstruction: body.systemPrompt ? { parts: [{ text: body.systemPrompt }] } : undefined,
-            contents: body.contents || [],
-            generationConfig: {
-              temperature: 0.55,
-              maxOutputTokens: 2400,
-              responseMimeType: "application/json",
-              thinkingConfig: { thinkingBudget: 512 },
-              ...(body.generationConfig || {}),
-            },
-          };
-
-          const result = await callGeminiPlanner(activeKey, payload);
+          const result = await runPlannerRequest(activeKey, body);
           res.statusCode = result.ok ? 200 : result.status || 502;
           res.setHeader("Content-Type", "application/json");
           res.end(

@@ -1,19 +1,67 @@
 /**
  * Vercel Serverless Function: /api/planner
  * Proxies AI Trip Planner requests securely using server-side GEMINI_API_KEY
- * so API credentials are never exposed in client bundles or network logs.
+ * with multi-model resilience, per-model thinking configs, and strict JSON validation.
  */
 
-const CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-4-hydrogen"];
+const MODEL_CONFIGS = [
+  { model: "gemini-3.5-flash", thinkingConfig: { thinkingBudget: 256 } },
+  { model: "gemini-2.5-flash", thinkingConfig: { thinkingBudget: 512 } },
+  { model: "gemini-4-hydrogen", thinkingConfig: { thinkingLevel: "low" } },
+  { model: "gemini-3.1-flash-lite" },
+];
 
-export async function callGeminiPlanner(apiKey, payload) {
+function parseValidPlannerJson(rawText) {
+  if (!rawText || typeof rawText !== "string") return null;
+  const tryParse = (str) => {
+    try {
+      const obj = JSON.parse(str);
+      if (obj && typeof obj.reply === "string" && obj.reply.trim().length > 2) {
+        return obj;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  };
+
+  const direct = tryParse(rawText.trim());
+  if (direct) return direct;
+
+  const match = rawText.match(/\{[\s\S]*\}/);
+  if (match) return tryParse(match[0]);
+
+  return null;
+}
+
+export async function runPlannerRequest(apiKey, body) {
+  const { systemPrompt, contents, generationConfig } = body || {};
+
+  if (!Array.isArray(contents) || contents.length === 0) {
+    return { ok: false, status: 400, error: "Missing conversation contents" };
+  }
+
   let lastStatus = 500;
   let lastErrorText = "";
 
-  for (const model of CANDIDATE_MODELS) {
+  for (const cfg of MODEL_CONFIGS) {
+    const modelGenConfig = {
+      temperature: 0.55,
+      maxOutputTokens: 2400,
+      responseMimeType: "application/json",
+      ...(cfg.thinkingConfig ? { thinkingConfig: cfg.thinkingConfig } : {}),
+      ...(generationConfig || {}),
+    };
+
+    const payload = {
+      systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+      contents,
+      generationConfig: modelGenConfig,
+    };
+
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -23,17 +71,36 @@ export async function callGeminiPlanner(apiKey, payload) {
 
       if (response.ok) {
         const data = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          return { ok: true, model, text };
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        const text = parts
+          .filter((p) => !p.thought && typeof p.text === "string")
+          .map((p) => p.text)
+          .join("");
+
+        const parsed = parseValidPlannerJson(text);
+        if (parsed) {
+          return {
+            ok: true,
+            model: cfg.model,
+            text: JSON.stringify(parsed),
+            parsed,
+          };
         }
+
+        const finishReason = data.candidates?.[0]?.finishReason;
+        console.warn(
+          `[api/planner] Model ${cfg.model} returned invalid/truncated JSON (finishReason=${finishReason}), trying fallback:`,
+          text.slice(0, 120)
+        );
+        lastStatus = 502;
+        lastErrorText = `Malformed response from ${cfg.model}`;
       } else {
         lastStatus = response.status;
         lastErrorText = await response.text();
-        console.error(`[api/planner] Model ${model} returned ${response.status}:`, lastErrorText.slice(0, 300));
+        console.error(`[api/planner] Model ${cfg.model} returned ${response.status}:`, lastErrorText.slice(0, 260));
       }
     } catch (err) {
-      console.error(`[api/planner] Network failure on ${model}:`, err?.message || err);
+      console.error(`[api/planner] Network failure on ${cfg.model}:`, err?.message || err);
       lastErrorText = err?.message || "Network error";
     }
   }
@@ -53,28 +120,8 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { systemPrompt, contents, generationConfig } = body || {};
+    const result = await runPlannerRequest(apiKey, body);
 
-    if (!Array.isArray(contents) || contents.length === 0) {
-      return Response.json(
-        { ok: false, error: "Missing conversation contents" },
-        { status: 400 }
-      );
-    }
-
-    const payload = {
-      systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
-      contents,
-      generationConfig: {
-        temperature: 0.55,
-        maxOutputTokens: 2400,
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingBudget: 512 },
-        ...(generationConfig || {}),
-      },
-    };
-
-    const result = await callGeminiPlanner(apiKey, payload);
     if (!result.ok) {
       return Response.json(
         { ok: false, error: result.error },
