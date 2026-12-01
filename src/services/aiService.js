@@ -205,6 +205,7 @@ export async function askYatraPlanner(userMessage, conversationHistory = [], tri
         systemPrompt: buildPlannerSystemPrompt(tripContext),
         contents,
       }),
+      signal: AbortSignal.timeout(22000),
     });
 
     if (response.ok) {
