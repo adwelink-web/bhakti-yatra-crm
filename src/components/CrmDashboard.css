@@ -1617,18 +1617,24 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   background: transparent;
   border: none;
   color: var(--crm-text-secondary);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 600;
   cursor: pointer;
-  padding: 6px 8px;
+  padding: 6px 2px;
   position: relative;
   border-radius: 8px;
   transition: all 0.15s ease;
   flex: 1;
+  min-width: 0;
+}
+
+.crm-nav-badge.live {
+  background: #dcfce7;
+  color: #15803d;
 }
 
 .mobile-bar-item.active {

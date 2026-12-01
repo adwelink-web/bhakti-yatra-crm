@@ -368,3 +368,32 @@ export async function getLeadStats() {
     destinationsList: sortedDest,
   };
 }
+
+/**
+ * Sync Agency Profile, AI Tone & Live Packages cleanly to WhatsApp Cloud Brain
+ */
+export async function syncWhatsappBrainSettings({ packagesList, agencyProfile, botConfig } = {}) {
+  try {
+    let agency = agencyProfile;
+    let bot = botConfig;
+    if (!agency) {
+      agency = JSON.parse(localStorage.getItem("yatra_agency_info") || "{}") || {};
+    }
+    if (!bot) {
+      bot = JSON.parse(localStorage.getItem("yatra_bot_settings") || "{}") || {};
+    }
+    const res = await fetch("/api/whatsapp-config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "sync_settings",
+        agencyProfile: agency,
+        botConfig: bot,
+        packagesList: Array.isArray(packagesList) ? packagesList : undefined,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
+}

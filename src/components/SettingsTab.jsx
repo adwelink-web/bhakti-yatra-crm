@@ -3,6 +3,7 @@ import {
   reseedLocalLeads,
   clearAllLocalLeads,
   getStorageInfo,
+  syncWhatsappBrainSettings,
 } from "../services/databaseService";
 import { resetPackages } from "../services/packageService";
 import {
@@ -116,6 +117,7 @@ export default function SettingsTab({
   const handleSaveAgencyProfile = (e) => {
     e.preventDefault();
     localStorage.setItem("yatra_agency_info", JSON.stringify(agencyProfile));
+    syncWhatsappBrainSettings({ agencyProfile, botConfig, packagesList });
     showToast("Agency profile details saved.");
   };
 
@@ -123,6 +125,7 @@ export default function SettingsTab({
   const handleSaveBotConfig = (e) => {
     e.preventDefault();
     localStorage.setItem("yatra_bot_settings", JSON.stringify(botConfig));
+    syncWhatsappBrainSettings({ agencyProfile, botConfig, packagesList });
     showToast("AI Assistant preferences saved & synced.");
   };
 

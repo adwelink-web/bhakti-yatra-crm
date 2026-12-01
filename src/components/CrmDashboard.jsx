@@ -6,6 +6,7 @@ import {
   deleteLead,
   getLeadStats,
   getStorageInfo,
+  syncWhatsappBrainSettings,
 } from "../services/databaseService";
 import { fetchPackages, savePackage, deletePackage } from "../services/packageService";
 import {
@@ -31,6 +32,7 @@ import {
   WhatsAppIcon,
 } from "./Icons";
 import SettingsTab from "./SettingsTab";
+import WhatsAppAgentTab from "./WhatsAppAgentTab";
 import "./CrmDashboard.css";
 import "./ToursCatalog.css";
 
@@ -126,6 +128,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterDest, setFilterDest] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [whatsappConnected, setWhatsappConnected] = useState(false);
 
   // Inspector Drawer & Modals
   const [inspectingLead, setInspectingLead] = useState(null);
@@ -174,6 +177,12 @@ export default function CrmDashboard({ onSwitchToChat }) {
     setLeads(leadsData);
     setStats(statsData);
     setPackagesList(fetchPackages());
+    fetch("/api/whatsapp-config")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok && d?.config) setWhatsappConnected(Boolean(d.config.connected));
+      })
+      .catch(() => {});
     setLoading(false);
   }, []);
 
@@ -247,6 +256,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
     const updated = savePackage(payload);
     setPackagesList(updated);
+    syncWhatsappBrainSettings({ packagesList: updated });
     setShowTourModal(false);
     setTourForm({
       id: "",
@@ -279,6 +289,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
     if (!confirmDeleteTourId) return;
     const updated = deletePackage(confirmDeleteTourId);
     setPackagesList(updated);
+    syncWhatsappBrainSettings({ packagesList: updated });
     setConfirmDeleteTourId(null);
     showToast("Package deleted from catalog.");
   };
@@ -398,6 +409,22 @@ export default function CrmDashboard({ onSwitchToChat }) {
           </button>
 
           <button
+            className={`crm-nav-item ${activeTab === "whatsapp" ? "active" : ""}`}
+            onClick={() => {
+              setActiveTab("whatsapp");
+              setMobileMenuOpen(false);
+            }}
+          >
+            <div className="crm-nav-left">
+              <WhatsAppIcon size={16} />
+              <span>WhatsApp Agent</span>
+            </div>
+            <span className={`crm-nav-badge ${whatsappConnected ? "live" : ""}`}>
+              {whatsappConnected ? "LIVE" : "Plug In"}
+            </span>
+          </button>
+
+          <button
             className={`crm-nav-item ${activeTab === "tours" ? "active" : ""}`}
             onClick={() => {
               setActiveTab("tours");
@@ -471,6 +498,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
                 {activeTab === "overview" && "Executive Overview"}
                 {activeTab === "leads" && "Devotee Enquiries & Leads"}
                 {activeTab === "pipeline" && "Pilgrimage Lead Pipeline"}
+                {activeTab === "whatsapp" && "WhatsApp AI Agent"}
                 {activeTab === "tours" && "Pilgrimage Packages Catalog"}
                 {activeTab === "settings" && "System & Security Settings"}
               </h1>
@@ -1283,6 +1311,15 @@ export default function CrmDashboard({ onSwitchToChat }) {
             </div>
           )}
 
+          {/* TAB 4B: WHATSAPP AI AGENT PLUGIN & INBOX */}
+          {activeTab === "whatsapp" && (
+            <WhatsAppAgentTab
+              packagesList={packagesList}
+              onReloadLeads={loadData}
+              showToast={showToast}
+            />
+          )}
+
           {/* TAB 5: REDESIGNED ENTERPRISE SETTINGS */}
           {activeTab === "settings" && (
             <SettingsTab
@@ -1322,6 +1359,14 @@ export default function CrmDashboard({ onSwitchToChat }) {
             <KanbanIcon size={18} />
             <span className="mobile-bar-label">Pipeline</span>
             {stats.new > 0 && <span className="mobile-bar-badge dot" />}
+          </button>
+          <button
+            className={`mobile-bar-item ${activeTab === "whatsapp" ? "active" : ""}`}
+            onClick={() => setActiveTab("whatsapp")}
+          >
+            <WhatsAppIcon size={18} />
+            <span className="mobile-bar-label">WhatsApp</span>
+            {whatsappConnected && <span className="mobile-bar-badge dot" style={{ background: "#16a34a" }} />}
           </button>
           <button
             className={`mobile-bar-item ${activeTab === "tours" ? "active" : ""}`}

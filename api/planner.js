@@ -4,35 +4,14 @@
  * with multi-model resilience, per-model thinking configs, and strict JSON validation.
  */
 
+import { parseValidPlannerJson } from "../shared/yatraBrain.js";
+
 const MODEL_CONFIGS = [
   { model: "gemini-3.5-flash", thinkingConfig: { thinkingBudget: 256 } },
   { model: "gemini-2.5-flash", thinkingConfig: { thinkingBudget: 512 } },
   { model: "gemini-4-hydrogen", thinkingConfig: { thinkingLevel: "low" } },
   { model: "gemini-3.1-flash-lite" },
 ];
-
-function parseValidPlannerJson(rawText) {
-  if (!rawText || typeof rawText !== "string") return null;
-  const tryParse = (str) => {
-    try {
-      const obj = JSON.parse(str);
-      if (obj && typeof obj.reply === "string" && obj.reply.trim().length > 2) {
-        return obj;
-      }
-    } catch {
-      return null;
-    }
-    return null;
-  };
-
-  const direct = tryParse(rawText.trim());
-  if (direct) return direct;
-
-  const match = rawText.match(/\{[\s\S]*\}/);
-  if (match) return tryParse(match[0]);
-
-  return null;
-}
 
 export async function runPlannerRequest(apiKey, body) {
   const { systemPrompt, contents, generationConfig } = body || {};
