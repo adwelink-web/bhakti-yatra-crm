@@ -64,7 +64,7 @@ export default function PinLock({ onUnlock, onCancel }) {
       <div className="pin-card-box">
         <div className="pin-brand-icon">ॐ</div>
         <h2>Yatra Saathi CRM</h2>
-        <p>Enter your 4-digit security PIN to unlock the organiser CRM</p>
+        <p>Enter your 4-digit PIN to open the CRM</p>
 
         <form className="pin-form" onSubmit={handleSubmit}>
           <div className="pin-boxes-row">
@@ -93,13 +93,13 @@ export default function PinLock({ onUnlock, onCancel }) {
           </button>
 
           <button type="button" className="pin-back-link" onClick={onCancel}>
-            ← Return to Public Website
+            ← Back to Chat
           </button>
         </form>
 
         <div className="pin-hint-tag">
           <ShieldIcon size={13} />
-          <span>Protected Organiser Workspace</span>
+          <span>Admin Access Only</span>
         </div>
       </div>
     </div>

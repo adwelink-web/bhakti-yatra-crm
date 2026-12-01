@@ -178,10 +178,10 @@ export default function WhatsAppAgentTab({
       setAccessToken("");
       setShowReconnectForm(false);
       showToast(
-        `WhatsApp Agent plugged in cleanly (${data.config.displayPhone || data.config.phoneNumberId}).`
+        `WhatsApp connected (${data.config.displayPhone || data.config.phoneNumberId}).`
       );
     } catch {
-      showToast("Network error while connecting Meta Graph API.");
+      showToast("Network error while connecting WhatsApp.");
     } finally {
       setSavingConnect(false);
     }
@@ -199,10 +199,10 @@ export default function WhatsAppAgentTab({
       const data = await res.json();
       if (data.ok && data.config) {
         setConfig(data.config);
-        showToast(nextVal ? "WhatsApp AI Auto-Reply turned ON." : "WhatsApp AI Auto-Reply paused.");
+        showToast(nextVal ? "WhatsApp Auto-Reply turned ON." : "WhatsApp Auto-Reply turned OFF.");
       }
     } catch {
-      showToast("Failed to update AI toggle.");
+      showToast("Could not change auto-reply setting.");
     }
   };
 
@@ -210,9 +210,9 @@ export default function WhatsAppAgentTab({
     const data = await syncWhatsappBrainSettings({ packagesList });
     if (data.ok && data.config) {
       setConfig(data.config);
-      showToast(`Synced ${data.config.packagesCount} packages & AI persona to WhatsApp Agent.`);
+      showToast(`Updated ${data.config.packagesCount} packages for WhatsApp.`);
     } else {
-      showToast("Failed to sync CRM data to WhatsApp.");
+      showToast("Could not update packages for WhatsApp.");
     }
   };
 
@@ -226,10 +226,10 @@ export default function WhatsAppAgentTab({
       const data = await res.json();
       if (data.ok && data.config) {
         setConfig(data.config);
-        showToast("New Webhook Verify Token generated. Update it in Meta Portal.");
+        showToast("New Verify Token created. Copy and paste it into Meta settings.");
       }
     } catch {
-      showToast("Failed to regenerate verify token.");
+      showToast("Could not create new verify token.");
     }
   };
 
@@ -247,10 +247,10 @@ export default function WhatsAppAgentTab({
         setWabaId("");
         setAccessToken("");
         setConfirmDisconnect(false);
-        showToast("WhatsApp Cloud API disconnected.");
+        showToast("WhatsApp disconnected.");
       }
     } catch {
-      showToast("Disconnect request failed.");
+      showToast("Could not disconnect WhatsApp.");
     }
   };
 
@@ -266,14 +266,14 @@ export default function WhatsAppAgentTab({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showToast(data.error || "Meta refused test message.");
+        showToast(data.error || "Could not send test message.");
         return;
       }
       setTestToPhone("");
-      showToast(`Test WhatsApp dispatched to +${data.to}.`);
+      showToast(`Test message sent to +${data.to}.`);
       loadSessions(data.to);
     } catch {
-      showToast("Failed to send test WhatsApp message.");
+      showToast("Could not send test message.");
     } finally {
       setSendingTest(false);
     }
@@ -304,12 +304,12 @@ export default function WhatsAppAgentTab({
         );
         showToast(
           nextPaused
-            ? `AI paused for +${session.phone} (Human Handoff active).`
-            : `AI Agent resumed for +${session.phone}.`
+            ? `Auto-reply paused for +${session.phone}.`
+            : `Auto-reply turned on for +${session.phone}.`
         );
       }
     } catch {
-      showToast("Could not update thread mode.");
+      showToast("Could not update chat setting.");
     }
   };
 
@@ -329,18 +329,18 @@ export default function WhatsAppAgentTab({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showToast(data.error || "Failed to send manual WhatsApp reply.");
+        showToast(data.error || "Could not send reply.");
         return;
       }
       setManualText("");
       await loadSessions(activePhone, true);
       showToast(
         data.delivery?.localOnly
-          ? "Saved in thread (Connect Meta API to send live to phone)."
-          : "Reply sent on WhatsApp!"
+          ? "Saved in chat (connect WhatsApp above to send to customer phone)."
+          : "Reply sent on WhatsApp."
       );
     } catch {
-      showToast("Error dispatching reply.");
+      showToast("Could not send reply.");
     } finally {
       setSendingManual(false);
     }
@@ -361,7 +361,7 @@ export default function WhatsAppAgentTab({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showToast(data.error || "AI preview failed.");
+        showToast(data.error || "Test reply failed.");
         return;
       }
       setPreviewOutput({
@@ -370,9 +370,9 @@ export default function WhatsAppAgentTab({
         source: data.aiSource,
       });
       setPreviewPrompt("");
-      showToast("Live AI WhatsApp reply preview generated (no DB write).");
+      showToast("Test reply ready.");
     } catch {
-      showToast("Failed to run WhatsApp AI preview.");
+      showToast("Could not create test reply.");
     } finally {
       setRunningPreview(false);
     }
@@ -409,18 +409,18 @@ export default function WhatsAppAgentTab({
           </div>
           <div>
             <div className="wa-title-row">
-              <h2>WhatsApp AI Agent Plugin</h2>
+              <h2>WhatsApp Auto-Reply Setup</h2>
               <span className={`wa-conn-pill ${isConnected ? "live" : "pending"}`}>
                 <span className="wa-dot" />
                 {loadingConfig
                   ? "Checking..."
                   : isConnected
-                    ? `Live · ${config.displayPhone || config.phoneNumberId}`
-                    : "Ready to Plug In"}
+                    ? `Connected · ${config.displayPhone || config.phoneNumberId}`
+                    : "Not Connected"}
               </span>
             </div>
             <p>
-              Official Meta WhatsApp Cloud API connector — incoming messages trigger Yatra Saathi AI, build itineraries, and auto-capture CRM leads.
+              Connect your WhatsApp Business number so incoming customer messages get instant replies and save automatically to Enquiries.
             </p>
           </div>
         </div>
@@ -430,10 +430,10 @@ export default function WhatsAppAgentTab({
             type="button"
             className="btn-secondary wa-btn-compact"
             onClick={handleSyncBrain}
-            title="Sync latest CRM packages, agency info and AI tone"
+            title="Update WhatsApp bot with latest packages and business details"
           >
             <RefreshIcon size={14} />
-            <span>Sync CRM Brain ({config?.packagesCount ?? packagesList.length})</span>
+            <span>Update Packages ({config?.packagesCount ?? packagesList.length})</span>
           </button>
 
           <button
@@ -442,20 +442,20 @@ export default function WhatsAppAgentTab({
             onClick={handleToggleGlobalAi}
           >
             <ZapIcon size={14} />
-            <span>AI Auto-Reply: {config?.aiEnabled !== false ? "ON" : "PAUSED"}</span>
+            <span>Auto-Reply: {config?.aiEnabled !== false ? "ON" : "OFF"}</span>
           </button>
         </div>
       </div>
 
       {/* ================= 2-STEP CONNECT & WEBHOOK CARDS ================= */}
       <div className="wa-setup-grid">
-        {/* CARD 1: META CLOUD API PLUGIN */}
+        {/* CARD 1: CONNECT ACCOUNT */}
         <div className="wa-card">
           <div className="wa-card-header">
             <div className="wa-step-badge">Step 1</div>
             <div>
-              <h3>Plug In Meta Cloud API</h3>
-              <p>Enter credentials from developers.facebook.com → WhatsApp → API Setup</p>
+              <h3>Connect WhatsApp Account</h3>
+              <p>Copy your Phone Number ID and Token from Meta Developers → WhatsApp → API Setup</p>
             </div>
           </div>
 
@@ -463,11 +463,11 @@ export default function WhatsAppAgentTab({
             <div className="wa-connected-box">
               <div className="wa-connected-meta">
                 <div>
-                  <span className="wa-meta-label">Verified Business Profile</span>
+                  <span className="wa-meta-label">Business Name</span>
                   <strong>{config.verifiedName || "WhatsApp Business"}</strong>
                 </div>
                 <div>
-                  <span className="wa-meta-label">Connected Number</span>
+                  <span className="wa-meta-label">WhatsApp Number</span>
                   <strong>{config.displayPhone || config.phoneNumberId}</strong>
                 </div>
                 <div>
@@ -475,15 +475,15 @@ export default function WhatsAppAgentTab({
                   <code>{config.phoneNumberId}</code>
                 </div>
                 <div>
-                  <span className="wa-meta-label">Encrypted Token Vault</span>
-                  <code>{config.tokenHint || "••••••••"} (AES-256)</code>
+                  <span className="wa-meta-label">Saved Access Token</span>
+                  <code>{config.tokenHint || "••••••••"} (Protected)</code>
                 </div>
               </div>
 
               {config.lastError && (
                 <div className="wa-error-banner">
                   <AlertIcon size={15} />
-                  <span>Last Meta API notice: {config.lastError}</span>
+                  <span>Last error: {config.lastError}</span>
                 </div>
               )}
 
@@ -491,13 +491,13 @@ export default function WhatsAppAgentTab({
                 <input
                   type="tel"
                   className="crm-form-input"
-                  placeholder="Test recipient number (e.g. 919876543210)"
+                  placeholder="Enter WhatsApp number to send test message (e.g. 9198...)"
                   value={testToPhone}
                   onChange={(e) => setTestToPhone(e.target.value)}
                 />
                 <button type="submit" className="btn-whatsapp" disabled={sendingTest}>
                   <WhatsAppIcon size={14} />
-                  <span>{sendingTest ? "Sending..." : "Send Test Ping"}</span>
+                  <span>{sendingTest ? "Sending..." : "Send Test Message"}</span>
                 </button>
               </form>
 
@@ -507,7 +507,7 @@ export default function WhatsAppAgentTab({
                   className="btn-secondary wa-btn-compact"
                   onClick={() => setShowReconnectForm(true)}
                 >
-                  Update Token / ID
+                  Change Number / Token
                 </button>
                 <button
                   type="button"
@@ -533,7 +533,7 @@ export default function WhatsAppAgentTab({
               </div>
 
               <div className="crm-form-group">
-                <label>Permanent / System Access Token *</label>
+                <label>WhatsApp Access Token *</label>
                 <div className="wa-token-input-row">
                   <input
                     type={showToken ? "text" : "password"}
@@ -552,16 +552,16 @@ export default function WhatsAppAgentTab({
                   </button>
                 </div>
                 <small className="wa-security-note">
-                  <LockIcon size={11} /> Encrypted server-side with AES-256-GCM before storage; never readable from the browser.
+                  <LockIcon size={11} /> Saved safely on the server and hidden from browsers.
                 </small>
               </div>
 
               <div className="crm-form-group">
-                <label>WhatsApp Business Account ID (Optional)</label>
+                <label>Business Account ID (Optional)</label>
                 <input
                   type="text"
                   className="crm-form-input"
-                  placeholder="WABA ID (optional)"
+                  placeholder="Optional"
                   value={wabaId}
                   onChange={(e) => setWabaId(e.target.value)}
                 />
@@ -579,31 +579,31 @@ export default function WhatsAppAgentTab({
                 )}
                 <button type="submit" className="btn-whatsapp" disabled={savingConnect}>
                   <WhatsAppIcon size={15} />
-                  <span>{savingConnect ? "Verifying with Meta..." : "Verify & Connect Agent"}</span>
+                  <span>{savingConnect ? "Checking..." : "Connect WhatsApp"}</span>
                 </button>
               </div>
             </form>
           )}
         </div>
 
-        {/* CARD 2: PRE-WIRED WEBHOOK */}
+        {/* CARD 2: WEBHOOK DETAILS */}
         <div className="wa-card">
           <div className="wa-card-header">
             <div className="wa-step-badge secondary">Step 2</div>
             <div>
-              <h3>Copy Webhook Into Meta</h3>
-              <p>Paste these two fields in Meta App → WhatsApp → Configuration → Webhook</p>
+              <h3>Paste Link Into Meta Settings</h3>
+              <p>Paste these 2 fields in Meta App → WhatsApp → Configuration → Webhook</p>
             </div>
             <span className={`wa-webhook-pill ${config?.webhookVerified ? "ok" : "wait"}`}>
               {config?.webhookVerified ? (
                 <>
                   <CheckCircleIcon size={13} />
-                  <span>Webhook Verified</span>
+                  <span>Verified</span>
                 </>
               ) : (
                 <>
                   <CloudIcon size={13} />
-                  <span>Endpoint Ready</span>
+                  <span>Ready</span>
                 </>
               )}
             </span>
@@ -611,20 +611,20 @@ export default function WhatsAppAgentTab({
 
           <div className="wa-webhook-fields">
             <div className="wa-copy-block">
-              <label>Callback URL (HTTPS)</label>
+              <label>Webhook URL</label>
               <div className="wa-copy-row">
                 <code className="wa-copy-code">{webhookUrl}</code>
                 <button
                   type="button"
                   className="btn-secondary wa-btn-compact"
-                  onClick={() => copyText(webhookUrl, "Webhook Callback URL")}
+                  onClick={() => copyText(webhookUrl, "Webhook URL")}
                 >
-                  Copy URL
+                  Copy
                 </button>
               </div>
               {isLocalHost && (
                 <small className="wa-hint-warn">
-                  Localhost detected — Meta webhooks always require the live HTTPS Vercel URL above.
+                  Running locally — always paste the live website link above into Meta.
                 </small>
               )}
             </div>
@@ -638,13 +638,13 @@ export default function WhatsAppAgentTab({
                   className="btn-secondary wa-btn-compact"
                   onClick={() => config?.verifyToken && copyText(config.verifyToken, "Verify Token")}
                 >
-                  Copy Token
+                  Copy
                 </button>
                 <button
                   type="button"
                   className="btn-secondary wa-btn-compact"
                   onClick={handleRegenerateVerifyToken}
-                  title="Generate a fresh Verify Token"
+                  title="Create new Verify Token"
                 >
                   <RefreshIcon size={13} />
                 </button>
@@ -653,11 +653,11 @@ export default function WhatsAppAgentTab({
 
             <div className="wa-checklist-mini">
               <div>
-                <strong>Webhook Field to Subscribe:</strong> <code>messages</code>
+                <strong>Select Field:</strong> <code>messages</code>
               </div>
               {config?.lastWebhookAt && (
                 <div>
-                  <strong>Last Meta Event:</strong>{" "}
+                  <strong>Last Message Received:</strong>{" "}
                   {new Date(config.lastWebhookAt).toLocaleString("en-IN")}
                 </div>
               )}
@@ -666,15 +666,15 @@ export default function WhatsAppAgentTab({
         </div>
       </div>
 
-      {/* ================= LIVE WHATSAPP CONVERSATIONS & SIMULATOR ================= */}
+      {/* ================= LIVE WHATSAPP CHATS & TEST ================= */}
       <div className="wa-inbox-shell">
         <div className="wa-inbox-topbar">
           <div className="wa-inbox-heading">
             <SparklesIcon size={17} />
             <div>
-              <h3>Live WhatsApp Conversations & AI Preview</h3>
+              <h3>WhatsApp Chats & Reply Test</h3>
               <p>
-                Real WhatsApp conversations sync here live and capture enquiries automatically into All Leads.
+                Customer WhatsApp chats show up here and save into All Enquiries automatically.
               </p>
             </div>
           </div>
@@ -684,30 +684,30 @@ export default function WhatsAppAgentTab({
             onClick={() => loadSessions(activePhone)}
           >
             <RefreshIcon size={13} />
-            <span>{loadingInbox ? "Syncing..." : "Refresh Inbox"}</span>
+            <span>{loadingInbox ? "Refreshing..." : "Refresh Chats"}</span>
           </button>
         </div>
 
-        {/* Dry-Run Live AI Preview Strip */}
+        {/* Test Reply Strip */}
         <form className="wa-sim-bar" onSubmit={handleRunPreview}>
-          <span className="wa-sim-label">Test Live AI Reply:</span>
+          <span className="wa-sim-label">Test Reply:</span>
           <input
             type="text"
             className="crm-form-input wa-sim-input-msg"
-            placeholder="Test any yatra question (preview only — will not add fake leads)..."
+            placeholder="Type any customer question to test the WhatsApp reply..."
             value={previewPrompt}
             onChange={(e) => setPreviewPrompt(e.target.value)}
           />
           <button type="submit" className="btn-primary wa-btn-compact" disabled={runningPreview}>
             <ZapIcon size={14} />
-            <span>{runningPreview ? "Generating..." : "Preview AI Reply"}</span>
+            <span>{runningPreview ? "Replying..." : "Test Reply"}</span>
           </button>
         </form>
 
         {previewOutput && (
           <div className="wa-preview-drawer">
             <div className="wa-preview-drawer-top">
-              <strong>AI Reply Preview ({previewOutput.source}) — Prompt: "{previewOutput.prompt}"</strong>
+              <strong>Reply Preview — Question: "{previewOutput.prompt}"</strong>
               <button
                 type="button"
                 className="btn-icon-soft"
@@ -728,7 +728,7 @@ export default function WhatsAppAgentTab({
               <div className="wa-empty-state">
                 <WhatsAppIcon size={28} />
                 <strong>No WhatsApp chats yet</strong>
-                <span>Send a message to your connected number or run a quick test above!</span>
+                <span>Chats appear here automatically once your WhatsApp number receives messages.</span>
               </div>
             ) : (
               sessions.map((s) => (
@@ -739,7 +739,7 @@ export default function WhatsAppAgentTab({
                   onClick={() => handleSelectSession(s.phone)}
                 >
                   <div className="wa-thread-avatar">
-                    {(s.contact_name || "D").charAt(0).toUpperCase()}
+                    {(s.contact_name || "C").charAt(0).toUpperCase()}
                   </div>
                   <div className="wa-thread-meta">
                     <div className="wa-thread-row-top">
@@ -751,7 +751,7 @@ export default function WhatsAppAgentTab({
                     </span>
                     <p className="wa-thread-preview">{s.last_message_preview || "Chat started"}</p>
                     <span className={`wa-mode-tag ${s.ai_paused ? "human" : "ai"}`}>
-                      {s.ai_paused ? "Human Takeover" : "AI Auto-Pilot"}
+                      {s.ai_paused ? "Manual Reply" : "Auto-Reply On"}
                     </span>
                   </div>
                 </button>
@@ -765,8 +765,8 @@ export default function WhatsAppAgentTab({
               <>
                 <div className="wa-chat-header">
                   <div>
-                    <strong>{activeSession.contact_name || "WhatsApp Devotee"}</strong>
-                    <span>+{activeSession.phone} · Lead Synced</span>
+                    <strong>{activeSession.contact_name || "WhatsApp Customer"}</strong>
+                    <span>+{activeSession.phone} · Saved in Enquiries</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <button
@@ -774,13 +774,13 @@ export default function WhatsAppAgentTab({
                       className={`wa-handoff-btn ${activeSession.ai_paused ? "paused" : ""}`}
                       onClick={() => handleToggleThreadPause(activeSession)}
                     >
-                      {activeSession.ai_paused ? "Resume AI Auto-Reply" : "Pause AI (Human Reply)"}
+                      {activeSession.ai_paused ? "Turn Auto-Reply On" : "Take Over Chat (Pause Bot)"}
                     </button>
                     <button
                       type="button"
                       className="btn-icon-soft danger"
                       onClick={() => handleDeleteSession(activeSession.phone)}
-                      title="Delete Chat Thread"
+                      title="Delete Chat"
                     >
                       <TrashIcon size={14} />
                     </button>
@@ -795,11 +795,10 @@ export default function WhatsAppAgentTab({
                     >
                       <div className="wa-msg-role">
                         {m.direction === "inbound"
-                          ? activeSession.contact_name || "Devotee"
+                          ? activeSession.contact_name || "Customer"
                           : m.sender_type === "agent"
-                            ? "Team Coordinator"
-                            : "Yatra Saathi AI"}
-                        {m.metadata?.isSimulated && " · Simulator"}
+                            ? "Team Reply"
+                            : "Auto Reply"}
                       </div>
                       <div className="wa-msg-body">{m.body}</div>
                       <div className="wa-msg-time">{formatWaTime(m.created_at)}</div>
@@ -814,8 +813,8 @@ export default function WhatsAppAgentTab({
                     className="crm-form-input"
                     placeholder={
                       isConnected
-                        ? `Reply as human coordinator to +${activeSession.phone}...`
-                        : "Reply inside thread (connect Meta API above to deliver to phone)..."
+                        ? `Type your reply to +${activeSession.phone}...`
+                        : "Connect WhatsApp above to send replies directly to the phone..."
                     }
                     value={manualText}
                     onChange={(e) => setManualText(e.target.value)}
@@ -829,9 +828,9 @@ export default function WhatsAppAgentTab({
             ) : (
               <div className="wa-empty-chat">
                 <WhatsAppIcon size={34} />
-                <h4>Select a WhatsApp Conversation</h4>
+                <h4>Select a Chat</h4>
                 <p>
-                  Devotee WhatsApp threads, AI-crafted itineraries, and manual human handoffs appear here in real time.
+                  Customer WhatsApp conversations, auto replies, and manual team replies appear here.
                 </p>
               </div>
             )}
@@ -844,14 +843,14 @@ export default function WhatsAppAgentTab({
         <div className="drawer-backdrop" onClick={() => setConfirmDisconnect(false)}>
           <div className="crm-modal-box" style={{ maxWidth: "400px" }} onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
-              <h3 style={{ color: "var(--crm-danger)" }}>Disconnect WhatsApp API</h3>
+              <h3 style={{ color: "var(--crm-danger)" }}>Disconnect WhatsApp</h3>
               <button className="btn-icon-soft" onClick={() => setConfirmDisconnect(false)}>
                 ✕
               </button>
             </div>
             <div className="crm-modal-body">
               <p style={{ fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.5, margin: 0 }}>
-                Disconnect karne par <strong>Yatra Saathi AI</strong> aapke Meta WhatsApp number par auto-reply band kar dega. Existing chats aur leads safe rahengi.
+                Disconnecting will stop automatic WhatsApp replies on this number. Your saved chats and enquiries will remain safe.
               </p>
             </div>
             <div className="crm-modal-footer">

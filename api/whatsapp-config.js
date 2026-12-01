@@ -219,7 +219,7 @@ export async function handleWhatsappConfigPost(request, overrideEnv = {}) {
 
       const textBody =
         String(body.message || "").trim() ||
-        `Namaste! 🙏 *${current.agency_name}* ka Yatra Saathi AI WhatsApp Agent live connect ho gaya hai. Aap apni Agli Teerth Yatra ke baare mein yahan seedha poochh sakte hain!`;
+        `Hello! *${current.agency_name}* WhatsApp Assistant is now live. Ask us anytime about tour packages, dates, and prices.`;
 
       const sent = await sendMetaWhatsAppText({
         phoneNumberId: current.phone_number_id,
@@ -236,7 +236,7 @@ export async function handleWhatsappConfigPost(request, overrideEnv = {}) {
       await supabase.from("whatsapp_sessions").upsert(
         {
           phone: toPhone,
-          contact_name: "Test Devotee",
+          contact_name: "Test Contact",
           last_message_preview: textBody.slice(0, 140),
           last_message_at: nowIso,
         },

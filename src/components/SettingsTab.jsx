@@ -232,14 +232,14 @@ export default function SettingsTab({
         <div className="settings-header-info">
           <h2>
             <SettingsIcon size={20} className="header-title-icon" />
-            <span>System & Agency Settings</span>
+            <span>Settings</span>
           </h2>
-          <p>Manage administrator security, agency branding, AI trip planner settings, and CRM backups.</p>
+          <p>Manage your login PIN, business details, chat reply settings, and backups.</p>
         </div>
         <div className="settings-header-actions">
-          <button className="btn-lock-session" onClick={onLockDashboard} title="Lock Admin Session">
+          <button className="btn-lock-session" onClick={onLockDashboard} title="Lock CRM">
             <LockIcon size={15} />
-            <span>Lock Dashboard</span>
+            <span>Lock CRM</span>
           </button>
         </div>
       </div>
@@ -257,21 +257,21 @@ export default function SettingsTab({
           onClick={() => setActiveSection("security")}
         >
           <ShieldIcon size={14} />
-          <span>Security PIN</span>
+          <span>Login PIN</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "agency" ? "active" : ""}`}
           onClick={() => setActiveSection("agency")}
         >
           <BuildingIcon size={14} />
-          <span>Agency Profile</span>
+          <span>Business Details</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "ai" ? "active" : ""}`}
           onClick={() => setActiveSection("ai")}
         >
           <SparklesIcon size={14} />
-          <span>AI Persona</span>
+          <span>Chat Replies</span>
         </button>
         <button
           className={`settings-nav-pill ${activeSection === "backup" ? "active" : ""}`}
@@ -293,13 +293,13 @@ export default function SettingsTab({
                   <ShieldIcon size={18} />
                 </span>
                 <div>
-                  <h4>Admin Security & Access PIN</h4>
-                  <p>Update administrator dashboard login PIN (Default: 1234)</p>
+                  <h4>Admin Login PIN</h4>
+                  <p>Change your 4-digit CRM password (Default: 1234)</p>
                 </div>
               </div>
               <span className={`status-badge ${activeSavedPin === "1234" ? "badge-warning" : "badge-success"}`}>
                 <span className={`badge-dot ${activeSavedPin === "1234" ? "amber" : "green"}`} />
-                {activeSavedPin === "1234" ? "Default PIN Active" : "Custom PIN Protected"}
+                {activeSavedPin === "1234" ? "Default PIN" : "Custom PIN"}
               </span>
             </div>
 
@@ -357,14 +357,14 @@ export default function SettingsTab({
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  Update Security PIN
+                  Save PIN
                 </button>
               </div>
             </form>
           </div>
         )}
 
-        {/* ================= CARD 2: AGENCY PROFILE ================= */}
+        {/* ================= CARD 2: BUSINESS DETAILS ================= */}
         {(activeSection === "all" || activeSection === "agency") && (
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
@@ -373,8 +373,8 @@ export default function SettingsTab({
                   <BuildingIcon size={18} />
                 </span>
                 <div>
-                  <h4>Agency Profile & Devotee Helpdesk</h4>
-                  <p>In-app branding, official WhatsApp support, and helpline details</p>
+                  <h4>Business Details</h4>
+                  <p>Agency name, WhatsApp number, email, and support hours</p>
                 </div>
               </div>
             </div>
@@ -382,7 +382,7 @@ export default function SettingsTab({
             <form onSubmit={handleSaveAgencyProfile} className="settings-card-body">
               <div className="settings-grid-2col">
                 <div className="form-group-pro">
-                  <label>Agency / Organization Name</label>
+                  <label>Travel Agency Name</label>
                   <input
                     type="text"
                     value={agencyProfile.name}
@@ -393,7 +393,7 @@ export default function SettingsTab({
                   />
                 </div>
                 <div className="form-group-pro">
-                  <label>Official WhatsApp Number (With Country Code)</label>
+                  <label>WhatsApp Number (With Country Code)</label>
                   <input
                     type="tel"
                     value={agencyProfile.whatsapp}
@@ -406,17 +406,17 @@ export default function SettingsTab({
 
               <div className="settings-grid-2col" style={{ marginTop: "12px" }}>
                 <div className="form-group-pro">
-                  <label>Official Support Email</label>
+                  <label>Support Email</label>
                   <input
                     type="email"
                     value={agencyProfile.email}
                     onChange={(e) => setAgencyProfile({ ...agencyProfile, email: e.target.value })}
                     className="input-pro"
-                    placeholder="darshan@bhaktiyatra.in"
+                    placeholder="info@youragency.com"
                   />
                 </div>
                 <div className="form-group-pro">
-                  <label>Default Departure Hub / City</label>
+                  <label>Main City</label>
                   <input
                     type="text"
                     value={agencyProfile.departureCity}
@@ -428,26 +428,26 @@ export default function SettingsTab({
               </div>
 
               <div className="form-group-pro" style={{ marginTop: "12px" }}>
-                <label>Devotee Helpline Hours</label>
+                <label>Support Hours</label>
                 <input
                   type="text"
                   value={agencyProfile.timings}
                   onChange={(e) => setAgencyProfile({ ...agencyProfile, timings: e.target.value })}
                   className="input-pro"
-                  placeholder="06:00 AM - 10:00 PM (All 7 Days)"
+                  placeholder="06:00 AM - 10:00 PM (All Days)"
                 />
               </div>
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  Save Agency Profile
+                  Save Business Details
                 </button>
               </div>
             </form>
           </div>
         )}
 
-        {/* ================= CARD 3: AI YATRA SAATHI SETTINGS ================= */}
+        {/* ================= CARD 3: CHAT SETTINGS ================= */}
         {(activeSection === "all" || activeSection === "ai") && (
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
@@ -456,32 +456,32 @@ export default function SettingsTab({
                   <SparklesIcon size={18} />
                 </span>
                 <div>
-                  <h4>AI Assistant & Persona Settings</h4>
-                  <p>Configure planner tone, initial greeting, and automated lead capture</p>
+                  <h4>Chat Assistant Settings</h4>
+                  <p>Choose reply style, welcome message, and auto-saving enquiries</p>
                 </div>
               </div>
               <span className="status-badge badge-model">
                 <ZapIcon size={12} />
-                <span>Gemini AI Planner Active</span>
+                <span>Auto-Reply Active</span>
               </span>
             </div>
 
             <form onSubmit={handleSaveBotConfig} className="settings-card-body">
               <div className="settings-grid-2col">
                 <div className="form-group-pro">
-                  <label>Devotional Tone / Persona</label>
+                  <label>Reply Style</label>
                   <select
                     className="input-pro"
                     value={botConfig.tone}
                     onChange={(e) => setBotConfig({ ...botConfig, tone: e.target.value })}
                   >
-                    <option value="bhakt">Devotional & Warm (Traditional respectful greeting)</option>
-                    <option value="advisor">Professional Pilgrimage Consultant (Itinerary-focused)</option>
-                    <option value="concise">Fast & Concise (Direct timings & pricing)</option>
+                    <option value="bhakt">Warm & Friendly</option>
+                    <option value="advisor">Professional & Clear</option>
+                    <option value="concise">Short & Direct</option>
                   </select>
                 </div>
                 <div className="form-group-pro">
-                  <label>Real-Time Lead Extraction Engine</label>
+                  <label>Save Enquiries Automatically</label>
                   <div className="feature-toggle-card">
                     <input
                       type="checkbox"
@@ -490,34 +490,34 @@ export default function SettingsTab({
                       onChange={(e) => setBotConfig({ ...botConfig, autoExtract: e.target.checked })}
                     />
                     <label htmlFor="autoExtractCheck" style={{ margin: 0, cursor: "pointer" }}>
-                      <strong>Auto-Extract Leads</strong>
-                      <small>Automatically captures Name, Phone, Destination & Travellers from chat.</small>
+                      <strong>Auto-Save Customer Details</strong>
+                      <small>Saves customer name, phone, and destination from chat.</small>
                     </label>
                   </div>
                 </div>
               </div>
 
               <div className="form-group-pro" style={{ marginTop: "12px" }}>
-                <label>Bot Initial Welcome Greeting</label>
+                <label>First Welcome Message</label>
                 <textarea
                   rows={4}
                   value={botConfig.welcomeMsg}
                   onChange={(e) => setBotConfig({ ...botConfig, welcomeMsg: e.target.value })}
                   className="input-pro textarea-pro"
-                  placeholder="Initial greeting message presented to devotees when opening the planner..."
+                  placeholder="First message shown when a customer opens the chat..."
                 />
               </div>
 
               <div className="settings-card-footer">
                 <button type="submit" className="btn-pro-primary">
-                  Save AI Preferences
+                  Save Chat Settings
                 </button>
               </div>
             </form>
           </div>
         )}
 
-        {/* ================= CARD 4: DATA MANAGEMENT & BACKUP ================= */}
+        {/* ================= CARD 4: BACKUP & RESET ================= */}
         {(activeSection === "all" || activeSection === "backup") && (
           <div className="settings-card-pro">
             <div className="settings-card-pro-header">
@@ -526,13 +526,13 @@ export default function SettingsTab({
                   <DatabaseIcon size={18} />
                 </span>
                 <div>
-                  <h4>Data Management, Backup & Maintenance</h4>
-                  <p>Download full JSON backup, restore previous data, or reset system defaults</p>
+                  <h4>Backup & Reset</h4>
+                  <p>Download your data, restore from a backup file, or clear old enquiries</p>
                 </div>
               </div>
               <span className={`status-badge ${storageInfo.isCloud ? "badge-success" : "badge-neutral"}`}>
                 <span className={`badge-dot ${storageInfo.isCloud ? "green" : "amber"}`} />
-                {storageInfo.isCloud ? "Cloud DB Connected" : "Local Cache Active"}
+                {storageInfo.isCloud ? "Database Connected" : "Local Mode"}
               </span>
             </div>
 
@@ -541,12 +541,12 @@ export default function SettingsTab({
                 <div className="db-status-left">
                   <div className="db-dot-live" />
                   <div>
-                    <strong>Active Storage:</strong>{" "}
+                    <strong>Database Status:</strong>{" "}
                     {storageInfo.isCloud
-                      ? "Cloud Database Synchronized + Local Cache"
-                      : "Standalone Browser Storage"}
+                      ? "Connected & Live"
+                      : "Browser Storage Only"}
                     <div style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)" }}>
-                      Live Leads in DB: <strong>{leads.length}</strong> · Active Pilgrimage Packages:{" "}
+                      Total Enquiries: <strong>{leads.length}</strong> · Active Packages:{" "}
                       <strong>{packagesList.length}</strong>
                     </div>
                   </div>
@@ -561,13 +561,13 @@ export default function SettingsTab({
                       <DownloadIcon size={18} />
                     </div>
                     <div className="backup-info">
-                      <h5>Download Full Backup</h5>
-                      <p>Export all live devotee leads, tour packages, and settings to JSON.</p>
+                      <h5>Download Backup</h5>
+                      <p>Save a copy of all enquiries, packages, and settings as a file.</p>
                     </div>
                   </div>
                   <button type="button" className="btn-pro-primary" onClick={handleDownloadBackup}>
                     <DownloadIcon size={14} />
-                    <span>Download .JSON</span>
+                    <span>Download Backup</span>
                   </button>
                 </div>
 
@@ -578,13 +578,13 @@ export default function SettingsTab({
                       <UploadIcon size={18} />
                     </div>
                     <div className="backup-info">
-                      <h5>Restore from Backup</h5>
-                      <p>Upload a JSON backup file to restore leads, packages, and settings to Cloud DB.</p>
+                      <h5>Restore Backup</h5>
+                      <p>Upload a saved backup file to restore enquiries and packages.</p>
                     </div>
                   </div>
                   <label className="btn-pro-outline btn-file-label">
                     <UploadIcon size={14} />
-                    <span>Upload .JSON</span>
+                    <span>Upload File</span>
                     <input
                       type="file"
                       accept=".json"
@@ -594,20 +594,20 @@ export default function SettingsTab({
                   </label>
                 </div>
 
-                {/* 3. Clear All Leads */}
+                {/* 3. Clear All Enquiries */}
                 <div className="backup-action-card">
                   <div className="backup-card-top">
                     <div className="backup-icon-wrap">
                       <RefreshIcon size={18} />
                     </div>
                     <div className="backup-info">
-                      <h5>Clear All Leads</h5>
-                      <p>Permanently remove all enquiry rows from your live Supabase leads table.</p>
+                      <h5>Clear All Enquiries</h5>
+                      <p>Delete all customer enquiry records from your database.</p>
                     </div>
                   </div>
                   <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("clearLeads")}>
                     <RefreshIcon size={14} />
-                    <span>Wipe Leads Table</span>
+                    <span>Clear Enquiries</span>
                   </button>
                 </div>
 
@@ -618,8 +618,8 @@ export default function SettingsTab({
                       <PackageIcon size={18} />
                     </div>
                     <div className="backup-info">
-                      <h5>Reset Pilgrimage Packages</h5>
-                      <p>Restore the 6 core pilgrimage packages inside your Supabase catalog.</p>
+                      <h5>Reset Tour Packages</h5>
+                      <p>Restore the 6 default tour packages back into your list.</p>
                     </div>
                   </div>
                   <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("resetPackages")}>
@@ -636,12 +636,12 @@ export default function SettingsTab({
                     <AlertIcon size={20} />
                   </span>
                   <div>
-                    <strong>Danger Zone: Factory Reset Cloud CRM</strong>
-                    <p>All live leads will be deleted, packages and agency settings reset to defaults, and PIN reset to 1234.</p>
+                    <strong>Reset Everything</strong>
+                    <p>Deletes all enquiries, resets packages and business details, and resets PIN back to 1234.</p>
                   </div>
                 </div>
                 <button type="button" className="btn-danger-solid" onClick={() => setConfirmAction("factoryReset")}>
-                  Factory Reset CRM
+                  Reset All Data
                 </button>
               </div>
             </div>
@@ -655,17 +655,17 @@ export default function SettingsTab({
           <div className="crm-modal-box" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
               <h3 style={{ color: confirmAction !== "resetPackages" ? "var(--crm-danger)" : "var(--crm-text)" }}>
-                {confirmAction === "clearLeads" && "Wipe All Leads Confirmation"}
+                {confirmAction === "clearLeads" && "Clear All Enquiries"}
                 {confirmAction === "resetPackages" && "Reset Tour Packages"}
-                {confirmAction === "factoryReset" && "Confirm Factory Reset"}
+                {confirmAction === "factoryReset" && "Reset Everything"}
               </h3>
               <button className="btn-icon-soft" onClick={() => setConfirmAction(null)}>✕</button>
             </div>
             <div className="crm-modal-body">
               <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.55 }}>
-                {confirmAction === "clearLeads" && "This will permanently delete every devotee lead from your live Supabase PostgreSQL database."}
-                {confirmAction === "resetPackages" && "This will restore your Supabase pilgrimage packages catalog back to the 6 standard circuits."}
-                {confirmAction === "factoryReset" && "Warning: This will permanently wipe all live Supabase leads, reset your packages & agency settings to defaults, and reset your admin PIN back to 1234."}
+                {confirmAction === "clearLeads" && "This will permanently delete all customer enquiries from your database."}
+                {confirmAction === "resetPackages" && "This will restore the 6 default tour packages in your list."}
+                {confirmAction === "factoryReset" && "Warning: This will delete all enquiries, reset packages and business details, and reset your PIN back to 1234."}
               </p>
             </div>
             <div className="crm-modal-footer">

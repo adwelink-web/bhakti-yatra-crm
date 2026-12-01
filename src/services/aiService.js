@@ -1,6 +1,10 @@
 import { fetchPackages, getCachedPackages } from "./packageService";
 import { fetchAppSettings, getCachedAppSettings } from "./databaseService";
-import { buildYatraSystemPrompt, parseValidPlannerJson } from "../../shared/yatraBrain.js";
+import {
+  buildOfflineFallbackReply,
+  buildYatraSystemPrompt,
+  parseValidPlannerJson,
+} from "../../shared/yatraBrain.js";
 
 /**
  * ============================================================================
@@ -33,30 +37,6 @@ export function buildPlannerSystemPrompt(tripContext = {}, liveData = {}) {
     channel: "web",
   });
 }
-
-// Offline safety net only when server/network is unreachable
-const OFFLINE_KB = [
-  {
-    keywords: ["ayodhya", "ram mandir", "ram lalla"],
-    reply: `Jai Shri Ram! 🙏 Ayodhya Ram Mandir darshan subah **6:30 AM – 12:00 PM** aur **2:00 PM – 10:00 PM** khula rehta hai. Shringar & Sandhya Aarti passes official trust portal se online milte hain.\n\nAap kis shahar se aur kitne yatriyon ke saath yatra plan kar rahe hain?`,
-    chips: ["2D/1N Ayodhya Plan", "Senior Citizen Wheelchair", "Ayodhya + Kashi Combo", "View Ready Packages"],
-  },
-  {
-    keywords: ["kedarnath", "chardham", "badri", "gangotri", "yamunotri"],
-    reply: `Har Har Mahadev! 🙏 Himalayan dhams (Kedarnath / Char Dham) May se early November tak khule rehte hain aur sardi me kapat band hote hain (winter darshan Ukhimath Omkareshwar Mandir me hota hai).\n\nAap kis mahine me yatra plan kar rahe hain aur kya saath me senior citizens hain?`,
-    chips: ["Kapat Open Status", "Ukhimath Winter Darshan", "Helicopter & Palki Cost", "Winter Alternative Dhams"],
-  },
-  {
-    keywords: ["vaishno", "mata", "katra", "bhawan"],
-    reply: `Jai Mata Di! 🙏 Mata Vaishno Devi darshan saal bhar khula rehta hai. Katra pahunch kar **RFID Yatra Parchi** lena zaroori hai — Tarakote Marg aur Ardhkuwari se Battery Car/Chopper suvidha mil jati hai.\n\nAap kab aur kahan se Katra aane ka plan bana rahe hain?`,
-    chips: ["4D/3N Vaishno Devi Plan", "Helicopter Ticket Info", "Senior Citizen Care", "View Ready Packages"],
-  },
-  {
-    keywords: ["kashi", "varanasi", "vishwanath", "tirupati", "balaji"],
-    reply: `Namaste! 🙏 Kashi Vishwanath Corridor, Dashashwamedh Ganga Aarti aur Tirupati SED (₹300 pass) yatra poora saal smoothly plan ki ja sakti hai.\n\nApna **Departure City, Dates aur Group Size** batayein, main aapka complete day-by-day plan aur 3-tier budget taiyar karta hoon!`,
-    chips: ["Kashi + Ayodhya 4D Plan", "Tirupati Budget Plan", "3-Tier Cost Compare", "View Ready Packages"],
-  },
-];
 
 export async function askYatraPlanner(userMessage, conversationHistory = [], tripContext = {}) {
   const formattedHistory = conversationHistory
@@ -111,7 +91,7 @@ export async function askYatraPlanner(userMessage, conversationHistory = [], tri
           return {
             reply: data.text,
             tripPlan: null,
-            nextChips: ["Plan Ayodhya Trip", "Check Kapat Status", "View Ready Packages"],
+            nextChips: ["Ayodhya Trip Plan", "Check Open Dates", "View Tour Packages"],
             capturedLead: null,
             source: data.model || "gemini",
           };
@@ -122,38 +102,5 @@ export async function askYatraPlanner(userMessage, conversationHistory = [], tri
     console.warn("Planner proxy fallback triggered:", err?.message || err);
   }
 
-  // Fallback offline logic (strictly key-free)
-  const lower = userMessage.toLowerCase();
-  const outOfDomainKeywords = ["python", "javascript", "code", "cricket", "movie", "politics", "recipe", "bitcoin", "stock"];
-  if (outOfDomainKeywords.some((k) => lower.includes(k))) {
-    return {
-      reply:
-        "Kshama kijiye, main sirf Bharat ki Teerth Yatra aur mandir darshan trip planning mein sahayata karta hoon. Kripya apni yatra se juda sawaal poochhein! 🙏",
-      tripPlan: null,
-      nextChips: ["Ayodhya Trip Plan", "Vaishno Devi Plan", "View Ready Packages"],
-      capturedLead: null,
-      source: "offline",
-    };
-  }
-
-  for (const item of OFFLINE_KB) {
-    if (item.keywords.some((k) => lower.includes(k))) {
-      return {
-        reply: item.reply,
-        tripPlan: null,
-        nextChips: item.chips,
-        capturedLead: null,
-        source: "offline",
-      };
-    }
-  }
-
-  return {
-    reply:
-      "Namaste! 🙏 Main **Yatra Saathi AI Trip Planner** hoon. Apni destination, shahar, dates aur kitne log saath hain — yeh batayein, main aapke liye live day-by-day itinerary aur 3-tier budget taiyar karta hoon!",
-    tripPlan: null,
-    nextChips: ["4D Ayodhya & Kashi Plan", "Kedarnath Kapat Check", "Senior Care Yatra", "View Ready Packages"],
-    capturedLead: null,
-    source: "offline",
-  };
+  return buildOfflineFallbackReply(userMessage);
 }

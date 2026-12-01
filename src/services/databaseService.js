@@ -20,7 +20,7 @@ export const DEFAULT_APP_SETTINGS = {
   ai_tone: "bhakt",
   auto_extract: true,
   welcome_msg:
-    "Namaste! 🙏 Main **Yatra Saathi** hoon — aapka **AI Pilgrimage Trip Planner**.\n\nAap bas apna **Dham, City, Dates aur Family members** batayein — main abhi ke season, kapat timings, senior citizen care aur 3-tier budget ke hisaab se aapka poora custom yatra plan taiyar kar dunga!",
+    "Hello! Welcome to **Yatra Saathi Travel Planner**.\n\nTell us where you want to go, your starting city, travel dates, and group size — we will prepare a clear day-by-day plan and price options for you.",
 };
 
 let cachedClient = null;
@@ -197,9 +197,9 @@ export async function saveOrUpdateChatLead(existingId, lead) {
   }
 
   return createLead({
-    name: patch.name || "Devotee Visitor",
+    name: patch.name || "Website Visitor",
     phone: patch.phone || "",
-    destination: patch.destination || "Pilgrimage Yatra",
+    destination: patch.destination || "Temple Trip",
     travellers: patch.travellers || "",
     preferred_date: patch.preferred_date || "",
     status: "new",

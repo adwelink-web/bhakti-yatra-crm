@@ -46,7 +46,7 @@ function FormattedText({ text }) {
 
 function getInitialGreeting(settings) {
   const custom = settings?.welcome_msg;
-  if (custom && !custom.includes("Main 'Yatra Saathi' hoon — aapka Devotional Travel Guide")) {
+  if (custom && !/Yatra Saathi.*hoon|batayein/i.test(custom)) {
     return custom;
   }
   return DEFAULT_APP_SETTINGS.welcome_msg;
@@ -73,13 +73,13 @@ function TripPlanCard({ plan, agencyWhatsApp, onRequestBooking }) {
       ? plan.days.map((d) => `• *${d.day} (${d.title}):* ${d.highlights}`).join("\n")
       : "";
     const msg =
-      `🙏 *Custom AI Yatra Plan — ${plan.title || plan.destination}*\n\n` +
-      `📍 *Route:* ${originLabel || "Flexible"} ➔ ${plan.destination}\n` +
-      `⏱️ *Duration:* ${plan.duration || "Custom"}\n` +
-      `👥 *Group:* ${plan.travellers || "Family"}\n` +
-      `💰 *Selected Tier (${tierLabels[selectedTier]}):* ${activePrice} / person\n\n` +
-      (daysText ? `*Day-by-Day Itinerary:*\n${daysText}\n\n` : "") +
-      `Kripya is yatra plan ke liye final availability aur booking details share karein!`;
+      `Custom Trip Plan — ${plan.title || plan.destination}\n\n` +
+      `Route: ${originLabel || "Flexible"} -> ${plan.destination}\n` +
+      `Duration: ${plan.duration || "Custom"}\n` +
+      `Group: ${plan.travellers || "Family"}\n` +
+      `Selected Option (${tierLabels[selectedTier]}): ${activePrice} per person\n\n` +
+      (daysText ? `Day-by-Day Plan:\n${daysText}\n\n` : "") +
+      `Please share availability and booking details for this trip.`;
 
     const waNumber = String(agencyWhatsApp || "").replace(/\D/g, "");
     const targetUrl = waNumber
@@ -96,11 +96,11 @@ function TripPlanCard({ plan, agencyWhatsApp, onRequestBooking }) {
       <div className="plan-card-header">
         <div className="plan-title-row">
           <span className="plan-ai-pill">
-            <SparklesIcon size={11} /> AI Trip Plan
+            <SparklesIcon size={11} /> Trip Plan
           </span>
           {plan.seniorFriendly && (
             <span className="plan-senior-pill">
-              <ShieldIcon size={11} /> Senior-Friendly
+              <ShieldIcon size={11} /> Elder-Friendly
             </span>
           )}
         </div>
@@ -160,7 +160,7 @@ function TripPlanCard({ plan, agencyWhatsApp, onRequestBooking }) {
           ))}
         </div>
         <div className="plan-budget-value-row">
-          <span>Est. Cost ({tierLabels[selectedTier]})</span>
+          <span>Estimated Price ({tierLabels[selectedTier]})</span>
           <strong>
             {activePrice} <small>/ person</small>
           </strong>
@@ -170,18 +170,18 @@ function TripPlanCard({ plan, agencyWhatsApp, onRequestBooking }) {
       <div className="plan-card-actions">
         <button type="button" className="plan-btn-wa" onClick={handleShareWhatsApp}>
           <WhatsAppIcon size={13} />
-          <span>WhatsApp Plan</span>
+          <span>Share on WhatsApp</span>
         </button>
         <button
           type="button"
           className="plan-btn-book"
           onClick={() =>
             onRequestBooking(
-              `${plan.destination} (${tierLabels[selectedTier]} tier) book karne ke liye mujhe callback chahiye`
+              `Please arrange a callback for ${plan.destination} (${tierLabels[selectedTier]} option).`
             )
           }
         >
-          Confirm / Callback ↗
+          Request Callback ↗
         </button>
       </div>
     </div>
@@ -204,10 +204,10 @@ export default function Chatbot({ onSelectPackage }) {
   const [tripContext, setTripContext] = useState({});
   const [activePlan, setActivePlan] = useState(null);
   const [chips, setChips] = useState([
-    "Ayodhya + Kashi 4D Plan",
-    "Kedarnath Kapat Status",
-    "Senior Citizen Vaishno Devi",
-    "💰 View Ready Packages",
+    "Ayodhya & Varanasi 4-Day",
+    "Kedarnath Open Dates",
+    "Vaishno Devi for Elders",
+    "View Tour Packages",
   ]);
 
   const bodyRef = useRef(null);
@@ -270,7 +270,7 @@ export default function Chatbot({ onSelectPackage }) {
         if (merged.phone && !alreadyHadPhone) {
           addMessage(
             "bot",
-            `Dhanyavaad${merged.name ? " " + merged.name + " ji" : ""} 🙏\n\nAapka trip plan aur contact details humari team ke paas save ho gayi hain. Humare yatra coordinator jald hi **${merged.phone}** par aapse sampark karenge!`
+            `Thank you${merged.name ? " " + merged.name : ""}!\n\nYour trip plan and contact details are saved with our team. A coordinator will call you soon on **${merged.phone}**.`
           );
         }
       }
@@ -287,7 +287,7 @@ export default function Chatbot({ onSelectPackage }) {
     setMessages(history);
 
     // Explicit trigger for ready package cards carousel
-    if (/^(?:💰\s*)?(view ready packages|show packages|popular packages)$/i.test(query)) {
+    if (/^(?:💰\s*)?(view tour packages|view ready packages|show packages|popular packages)$/i.test(query)) {
       setLoading(true);
       const freshPackages = await fetchPackages();
       setLivePackages(freshPackages);
@@ -295,15 +295,15 @@ export default function Chatbot({ onSelectPackage }) {
       addMessage(
         "bot",
         freshPackages.length > 0
-          ? "Yeh hamare ready pilgrimage packages hain — kisi bhi card par tap karein custom plan aur route jaanne ke liye:"
-          : "Abhi koi custom package catalog mein listed nahi hai — apni destination batayein, main aapke liye live custom plan taiyar karta hoon!",
+          ? "Here are our available tour packages. Tap any package below for a full plan and prices:"
+          : "No tour packages are listed right now. Tell us where you want to go and we will prepare a custom plan!",
         { showPackages: freshPackages.length > 0 }
       );
       setChips([
-        "Custom Ayodhya Plan",
-        "Delhi se Kedarnath Plan",
-        "Senior Citizen Care",
-        "Compare 3-Tier Budget",
+        "Ayodhya Custom Plan",
+        "Kedarnath from Delhi",
+        "Elder Care Options",
+        "Compare Prices",
       ]);
       return;
     }
@@ -330,7 +330,7 @@ export default function Chatbot({ onSelectPackage }) {
 
       syncLeadFromPlanner(result.capturedLead, [...history, { type: "bot", text: result.reply }]);
     } catch {
-      addMessage("bot", "Kshama karein, network mein kuch samasya aayi. Kripya punah koshish karein.");
+      addMessage("bot", "Sorry, there was a network problem. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -338,7 +338,7 @@ export default function Chatbot({ onSelectPackage }) {
 
   const selectTour = (tour) => {
     if (onSelectPackage) onSelectPackage(tour);
-    handleSend(`${tour.name} ke liye day-by-day trip plan, current season status aur 3-tier budget batayein`);
+    handleSend(`Share day-by-day plan, best travel season, and 3 price options for ${tour.name}`);
   };
 
   const clearChat = () => {
@@ -346,15 +346,15 @@ export default function Chatbot({ onSelectPackage }) {
     setTripContext({});
     setActivePlan(null);
     setChips([
-      "Ayodhya + Kashi 4D Plan",
-      "Kedarnath Kapat Status",
-      "Senior Citizen Vaishno Devi",
-      "💰 View Ready Packages",
+      "Ayodhya & Varanasi 4-Day",
+      "Kedarnath Open Dates",
+      "Vaishno Devi for Elders",
+      "View Tour Packages",
     ]);
     setMessages([
       {
         type: "bot",
-        text: "Namaste! 🙏 Naya trip plan shuru karne ke liye apni destination, dates aur family members batayein.",
+        text: getInitialGreeting(liveSettings),
         time: formatTime(),
       },
     ]);
@@ -367,21 +367,21 @@ export default function Chatbot({ onSelectPackage }) {
         <div className="yatra-chat-brand">
           <div className="yatra-chat-avatar">
             ॐ
-            <span className="online-pulse" title="Yatra Saathi AI Planner is online" />
+            <span className="online-pulse" title="Travel Assistant is online" />
           </div>
           <div className="yatra-chat-info">
             <h3>
-              Yatra Saathi AI
-              <span className="verified-badge">Trip Planner</span>
+              Yatra Saathi
+              <span className="verified-badge">Travel Help</span>
             </h3>
             <p>
-              ● Online<span className="chat-subtitle-extra"> · Smart Yatra & Darshan Planner</span>
+              ● Online<span className="chat-subtitle-extra"> · Trip & Tour Planner</span>
             </p>
           </div>
         </div>
 
         <div className="yatra-chat-actions">
-          <button className="yatra-btn-icon" onClick={clearChat} title="New Trip / Clear Chat">
+          <button className="yatra-btn-icon" onClick={clearChat} title="Start New Chat">
             <TrashIcon size={17} />
           </button>
         </div>
@@ -494,7 +494,7 @@ export default function Chatbot({ onSelectPackage }) {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Apna yatra sawaal poochiye..."
+            placeholder="Ask about destinations, dates, or prices..."
             aria-label="Ask Yatra Saathi"
           />
           <button type="submit" className="yatra-send-btn" disabled={!input.trim() || loading} aria-label="Send message">
@@ -504,7 +504,7 @@ export default function Chatbot({ onSelectPackage }) {
           </button>
         </form>
         <div className="yatra-footer-caption">
-          <span>✦ Yatra Saathi AI Trip Planner</span> · <span>Har Har Mahadev 🙏</span>
+          <span>Yatra Saathi Travel Planner</span> · <span>24/7 Trip Support</span>
         </div>
       </div>
     </div>

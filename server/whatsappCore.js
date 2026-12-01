@@ -269,7 +269,7 @@ async function syncWhatsAppLead({ supabase, session, phone, contactName, capture
     (capturedLead?.name || "").trim() ||
     (contactName || "").trim() ||
     (session?.contact_name || "").trim() ||
-    "WhatsApp Devotee";
+    "WhatsApp Customer";
 
   const destination =
     (capturedLead?.destination || "").trim() ||
@@ -293,7 +293,7 @@ async function syncWhatsAppLead({ supabase, session, phone, contactName, capture
 
   if (targetLeadId) {
     const patch = {};
-    if (candidateName && candidateName !== "WhatsApp Devotee") patch.name = candidateName;
+    if (candidateName && candidateName !== "WhatsApp Customer") patch.name = candidateName;
     if (shortPhone) patch.phone = shortPhone;
     if (destination) patch.destination = destination;
     if (travellers) patch.travellers = travellers;
@@ -454,7 +454,7 @@ export async function processInboundWhatsAppTurn({
     .maybeSingle();
 
   const resolvedName =
-    contactName?.trim() || existingSession?.contact_name || "WhatsApp Devotee";
+    contactName?.trim() || existingSession?.contact_name || "WhatsApp Customer";
 
   const nowIso = new Date().toISOString();
   const { data: session } = await supabase
