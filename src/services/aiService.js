@@ -1,4 +1,5 @@
-import { fetchPackages } from "./packageService";
+import { fetchPackages, getCachedPackages } from "./packageService";
+import { fetchAppSettings, getCachedAppSettings } from "./databaseService";
 import { buildYatraSystemPrompt, parseValidPlannerJson } from "../../shared/yatraBrain.js";
 
 /**
@@ -6,6 +7,7 @@ import { buildYatraSystemPrompt, parseValidPlannerJson } from "../../shared/yatr
  * YATRA SAATHI — AUTONOMOUS AI PILGRIMAGE TRIP PLANNER ENGINE
  * Features:
  * - Zero hardcoded keys (routes exclusively through /api/planner proxy)
+ * - Live Supabase Packages & Agency Settings sync
  * - Real-time date, Temple Kapat & Seasonal Crowd Intelligence
  * - Structured JSON planning output: conversational reply + interactive
  *   day-by-day Trip Plan Card + 3-Tier Budget + contextual next-step chips
@@ -13,32 +15,20 @@ import { buildYatraSystemPrompt, parseValidPlannerJson } from "../../shared/yatr
  * ============================================================================
  */
 
-export function buildPlannerSystemPrompt(tripContext = {}) {
-  let tone = "bhakt";
-  let agencyInfo = {};
-  let packagesList = [];
-
-  try {
-    const botRaw = localStorage.getItem("yatra_bot_settings");
-    if (botRaw) {
-      const bot = JSON.parse(botRaw);
-      if (bot.tone) tone = bot.tone;
-    }
-
-    const agencyRaw = localStorage.getItem("yatra_agency_info");
-    if (agencyRaw) {
-      agencyInfo = JSON.parse(agencyRaw) || {};
-    }
-
-    packagesList = fetchPackages();
-  } catch {
-    // safe fallback
-  }
+export function buildPlannerSystemPrompt(tripContext = {}, liveData = {}) {
+  const settings = liveData.appSettings || getCachedAppSettings();
+  const packagesList = Array.isArray(liveData.packagesList)
+    ? liveData.packagesList
+    : getCachedPackages();
 
   return buildYatraSystemPrompt({
     tripContext,
-    tone,
-    agencyInfo,
+    tone: settings.ai_tone || "bhakt",
+    agencyInfo: {
+      name: settings.agency_name,
+      departureCity: settings.departure_city,
+      timings: settings.helpline_timings,
+    },
     packagesList,
     channel: "web",
   });
@@ -82,12 +72,20 @@ export async function askYatraPlanner(userMessage, conversationHistory = [], tri
     { role: "user", parts: [{ text: userMessage }] },
   ];
 
+  let liveData = {};
+  try {
+    const [packagesList, appSettings] = await Promise.all([fetchPackages(), fetchAppSettings()]);
+    liveData = { packagesList, appSettings };
+  } catch {
+    // use cached data cleanly
+  }
+
   try {
     const response = await fetch("/api/planner", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemPrompt: buildPlannerSystemPrompt(tripContext),
+        systemPrompt: buildPlannerSystemPrompt(tripContext, liveData),
         contents,
       }),
       signal: AbortSignal.timeout(22000),

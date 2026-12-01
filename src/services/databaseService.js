@@ -1,49 +1,27 @@
+import { createClient } from "@supabase/supabase-js";
+
 /**
  * ============================================================================
- * YATRA SAATHI — DATABASE SERVICE (Supabase PostgreSQL + Local Storage)
- * Dual-sync resilient storage: Connects to Supabase Cloud when configured,
- * with automatic fallback and caching in localStorage.
+ * YATRA SAATHI — LIVE SUPABASE DATABASE SERVICE
+ * Leads + App Settings backed 100% by Supabase Cloud PostgreSQL.
+ * Lightweight localStorage cache is strictly offline read-through (zero mock leads).
  * ============================================================================
  */
-import { createClient } from "@supabase/supabase-js";
 
 const LOCAL_KEY = "yatra_crm_leads";
 
-const SEED_LEADS = [
-  {
-    id: "seed-1",
-    name: "Ramesh Sharma",
-    phone: "9876543210",
-    destination: "Kedarnath",
-    travellers: "4",
-    preferred_date: "15 May",
-    status: "new",
-    notes: "Bujurgon ke liye palki suvidha chahiye",
-    created_at: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
-  },
-  {
-    id: "seed-2",
-    name: "Pooja Verma",
-    phone: "9123456780",
-    destination: "Ayodhya",
-    travellers: "2",
-    preferred_date: "Agle hafte",
-    status: "contacted",
-    notes: "Aarti pass aur VIP darshan ki details maangi hain",
-    created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
-  },
-  {
-    id: "seed-3",
-    name: "Anil Gupta",
-    phone: "9988776655",
-    destination: "Vaishno Devi",
-    travellers: "6",
-    preferred_date: "June",
-    status: "booked",
-    notes: "Advance confirm, Katra cab & hotel reserved",
-    created_at: new Date(Date.now() - 1000 * 60 * 60 * 18).toISOString(),
-  },
-];
+export const DEFAULT_APP_SETTINGS = {
+  id: "default",
+  agency_name: "Bhakti Yatra Tours & Travels",
+  whatsapp_number: "",
+  support_email: "",
+  departure_city: "New Delhi / Haridwar",
+  helpline_timings: "06:00 AM - 10:00 PM (All 7 Days)",
+  ai_tone: "bhakt",
+  auto_extract: true,
+  welcome_msg:
+    "Namaste! 🙏 Main **Yatra Saathi** hoon — aapka **AI Pilgrimage Trip Planner**.\n\nAap bas apna **Dham, City, Dates aur Family members** batayein — main abhi ke season, kapat timings, senior citizen care aur 3-tier budget ke hisaab se aapka poora custom yatra plan taiyar kar dunga!",
+};
 
 let cachedClient = null;
 let cachedUrl = "";
@@ -86,77 +64,62 @@ export function getStorageInfo() {
 }
 
 /**
- * Test Supabase connection live
- */
-export async function testSupabaseConnection(url, key) {
-  if (!url || !key) {
-    return { success: false, message: "Project URL and Anon API Key are required!" };
-  }
-
-  try {
-    const testClient = createClient(url.trim(), key.trim());
-    const { data, error } = await testClient.from("leads").select("id").limit(1);
-
-    if (error) {
-      if (
-        error.code === "42P01" ||
-        error.message?.includes("relation \"leads\" does not exist")
-      ) {
-        return {
-          success: true,
-          tableMissing: true,
-          message:
-            "Connected to Supabase! The 'leads' table has not been created yet. Please execute the provided SQL setup script.",
-        };
-      }
-      return { success: false, message: error.message || "Connection failed" };
-    }
-
-    return {
-      success: true,
-      tableMissing: false,
-      message: "🟢 Supabase Cloud PostgreSQL successfully connected!",
-    };
-  } catch (err) {
-    return { success: false, message: err.message || "Failed to reach Supabase" };
-  }
-}
-
-/**
- * Read local cached leads
+ * Read local offline cache (never returns fake/mock leads)
  */
 function getLocalLeads() {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(SEED_LEADS));
-      return SEED_LEADS;
-    }
-    return JSON.parse(raw);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    // Strip legacy mock seed IDs if present in old browser cache
+    return parsed.filter((l) => l && !String(l.id || "").startsWith("seed-"));
   } catch {
-    return SEED_LEADS;
+    return [];
+  }
+}
+
+function saveLocalLeads(leads) {
+  try {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(leads));
+  } catch {
+    // ignore storage quota errors
   }
 }
 
 /**
- * Save leads to local storage
+ * Wipe all leads from live Supabase DB & local cache
  */
-function saveLocalLeads(leads) {
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(leads));
-}
-
-export function reseedLocalLeads() {
-  saveLocalLeads(SEED_LEADS);
-  return SEED_LEADS;
-}
-
-export function clearAllLocalLeads() {
+export async function clearAllCloudLeads() {
   saveLocalLeads([]);
+  const sb = getSupabase();
+  if (sb) {
+    try {
+      await sb.from("leads").delete().neq("id", "");
+    } catch (err) {
+      console.warn("Supabase leads clear failed:", err);
+    }
+  }
   return [];
 }
 
 /**
- * Sync all local leads to Supabase cloud
+ * Import leads array into live Supabase DB
+ */
+export async function importLeadsToCloud(leadsList = []) {
+  const clean = (Array.isArray(leadsList) ? leadsList : []).filter(
+    (l) => l && l.id && !String(l.id).startsWith("seed-")
+  );
+  if (!clean.length) return;
+  saveLocalLeads(clean);
+  const sb = getSupabase();
+  if (sb) {
+    await sb.from("leads").upsert(clean, { onConflict: "id" });
+  }
+}
+
+/**
+ * Sync local offline leads cleanly to Supabase cloud
  */
 export async function syncLocalLeadsToSupabase() {
   const sb = getSupabase();
@@ -176,7 +139,7 @@ export async function syncLocalLeadsToSupabase() {
 }
 
 /**
- * Create a new lead (Cloud + Local)
+ * Create a new lead (Supabase Cloud + Offline cache)
  */
 export async function createLead(lead) {
   const record = {
@@ -196,19 +159,17 @@ export async function createLead(lead) {
     try {
       const { data, error } = await sb.from("leads").insert([record]).select();
       if (!error && data?.[0]) {
-        // Also update local cache
         const local = getLocalLeads();
         local.unshift(data[0]);
         saveLocalLeads(local);
         return data[0];
       }
-      console.warn("Supabase insert returned error, falling back to local:", error);
+      console.warn("Supabase insert returned error, falling back to cache:", error);
     } catch (err) {
       console.warn("Supabase insert exception:", err);
     }
   }
 
-  // Fallback to local
   const leads = getLocalLeads();
   leads.unshift(record);
   saveLocalLeads(leads);
@@ -247,7 +208,7 @@ export async function saveOrUpdateChatLead(existingId, lead) {
 }
 
 /**
- * Fetch all leads (newest first)
+ * Fetch all live leads from Supabase (newest first)
  */
 export async function fetchLeads() {
   const sb = getSupabase();
@@ -259,19 +220,10 @@ export async function fetchLeads() {
         .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        if (data.length > 0) {
-          saveLocalLeads(data);
-          return data;
-        } else {
-          // If Supabase table is completely empty, auto-seed local leads to it
-          const local = getLocalLeads();
-          if (local.length > 0) {
-            sb.from("leads").upsert(local).then();
-          }
-          return local;
-        }
+        saveLocalLeads(data);
+        return data;
       }
-      console.warn("Supabase fetch returned error, using local fallback:", error);
+      console.warn("Supabase fetch returned error, using offline cache:", error);
     } catch (err) {
       console.warn("Supabase fetch exception:", err);
     }
@@ -306,7 +258,6 @@ export async function updateLead(id, updates) {
     }
   }
 
-  // Local fallback
   const leads = getLocalLeads();
   const idx = leads.findIndex((l) => l.id === id);
   if (idx !== -1) {
@@ -334,17 +285,16 @@ export async function deleteLead(id) {
 }
 
 /**
- * Get stats overview
+ * Compute live stats from given leads array (or fetch if not supplied)
  */
-export async function getLeadStats() {
-  const leads = await fetchLeads();
+export async function getLeadStats(existingLeads = null) {
+  const leads = Array.isArray(existingLeads) ? existingLeads : await fetchLeads();
   const total = leads.length;
   const newCount = leads.filter((l) => l.status === "new").length;
   const contacted = leads.filter((l) => l.status === "contacted").length;
   const booked = leads.filter((l) => l.status === "booked").length;
   const cancelled = leads.filter((l) => l.status === "cancelled").length;
 
-  // Most popular destination & destination breakdown
   const destCount = {};
   leads.forEach((l) => {
     if (l.destination) {
@@ -370,18 +320,143 @@ export async function getLeadStats() {
 }
 
 /**
+ * Read cached settings synchronously for immediate first render
+ */
+export function getCachedAppSettings() {
+  try {
+    const agency = JSON.parse(localStorage.getItem("yatra_agency_info") || "{}") || {};
+    const bot = JSON.parse(localStorage.getItem("yatra_bot_settings") || "{}") || {};
+    return {
+      agency_name: agency.name || DEFAULT_APP_SETTINGS.agency_name,
+      whatsapp_number: agency.whatsapp ?? DEFAULT_APP_SETTINGS.whatsapp_number,
+      support_email: agency.email ?? DEFAULT_APP_SETTINGS.support_email,
+      departure_city: agency.departureCity || DEFAULT_APP_SETTINGS.departure_city,
+      helpline_timings: agency.timings || DEFAULT_APP_SETTINGS.helpline_timings,
+      ai_tone: bot.tone || DEFAULT_APP_SETTINGS.ai_tone,
+      auto_extract: typeof bot.autoExtract === "boolean" ? bot.autoExtract : DEFAULT_APP_SETTINGS.auto_extract,
+      welcome_msg: bot.welcomeMsg || DEFAULT_APP_SETTINGS.welcome_msg,
+    };
+  } catch {
+    return { ...DEFAULT_APP_SETTINGS };
+  }
+}
+
+function mirrorSettingsToCache(settings) {
+  try {
+    localStorage.setItem(
+      "yatra_agency_info",
+      JSON.stringify({
+        name: settings.agency_name || DEFAULT_APP_SETTINGS.agency_name,
+        whatsapp: settings.whatsapp_number || "",
+        email: settings.support_email || "",
+        departureCity: settings.departure_city || DEFAULT_APP_SETTINGS.departure_city,
+        timings: settings.helpline_timings || DEFAULT_APP_SETTINGS.helpline_timings,
+      })
+    );
+    localStorage.setItem(
+      "yatra_bot_settings",
+      JSON.stringify({
+        tone: settings.ai_tone || "bhakt",
+        autoExtract: settings.auto_extract !== false,
+        welcomeMsg: settings.welcome_msg || DEFAULT_APP_SETTINGS.welcome_msg,
+      })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Fetch live Agency & AI Settings from Supabase app_settings (+ fallback connected WhatsApp display_phone)
+ */
+export async function fetchAppSettings() {
+  const sb = getSupabase();
+  if (sb) {
+    try {
+      const [{ data }, { data: waRow }] = await Promise.all([
+        sb.from("app_settings").select("*").eq("id", "default").maybeSingle(),
+        sb.from("whatsapp_config").select("display_phone, phone_number_id").eq("id", "default").maybeSingle(),
+      ]);
+
+      const merged = {
+        ...DEFAULT_APP_SETTINGS,
+        ...(data || {}),
+      };
+      if (!merged.whatsapp_number && waRow?.display_phone) {
+        merged.whatsapp_number = waRow.display_phone.replace(/\D/g, "");
+      }
+      mirrorSettingsToCache(merged);
+      return merged;
+    } catch (err) {
+      console.warn("Supabase fetchAppSettings error:", err);
+    }
+  }
+  return getCachedAppSettings();
+}
+
+/**
+ * Persist Agency & AI Settings live to Supabase app_settings + WhatsApp Cloud Brain
+ */
+export async function saveAppSettings(patch = {}) {
+  const current = await fetchAppSettings();
+  const next = {
+    ...DEFAULT_APP_SETTINGS,
+    ...current,
+    ...patch,
+    id: "default",
+    updated_at: new Date().toISOString(),
+  };
+
+  mirrorSettingsToCache(next);
+
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb
+      .from("app_settings")
+      .upsert(next, { onConflict: "id" })
+      .select("*")
+      .single();
+    if (!error && data) {
+      mirrorSettingsToCache(data);
+    }
+  }
+
+  await syncWhatsappBrainSettings({
+    agencyProfile: {
+      name: next.agency_name,
+      whatsapp: next.whatsapp_number,
+      email: next.support_email,
+      departureCity: next.departure_city,
+      timings: next.helpline_timings,
+    },
+    botConfig: {
+      tone: next.ai_tone,
+      autoExtract: next.auto_extract,
+      welcomeMsg: next.welcome_msg,
+    },
+  });
+
+  return next;
+}
+
+/**
  * Sync Agency Profile, AI Tone & Live Packages cleanly to WhatsApp Cloud Brain
  */
 export async function syncWhatsappBrainSettings({ packagesList, agencyProfile, botConfig } = {}) {
   try {
-    let agency = agencyProfile;
-    let bot = botConfig;
-    if (!agency) {
-      agency = JSON.parse(localStorage.getItem("yatra_agency_info") || "{}") || {};
-    }
-    if (!bot) {
-      bot = JSON.parse(localStorage.getItem("yatra_bot_settings") || "{}") || {};
-    }
+    const cached = getCachedAppSettings();
+    const agency = agencyProfile || {
+      name: cached.agency_name,
+      whatsapp: cached.whatsapp_number,
+      email: cached.support_email,
+      departureCity: cached.departure_city,
+      timings: cached.helpline_timings,
+    };
+    const bot = botConfig || {
+      tone: cached.ai_tone,
+      autoExtract: cached.auto_extract,
+      welcomeMsg: cached.welcome_msg,
+    };
     const res = await fetch("/api/whatsapp-config", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

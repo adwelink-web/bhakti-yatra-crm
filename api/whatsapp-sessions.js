@@ -87,6 +87,16 @@ export async function handleWhatsappSessionsPost(request, overrideEnv = {}) {
       return Response.json({ ok: true, session: updated });
     }
 
+    if (action === "delete_session") {
+      const { error } = await supabase
+        .from("whatsapp_sessions")
+        .delete()
+        .eq("phone", phone);
+
+      if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      return Response.json({ ok: true, deletedPhone: phone });
+    }
+
     if (action === "send_manual") {
       const messageText = String(body.message || "").trim();
       if (!messageText) {

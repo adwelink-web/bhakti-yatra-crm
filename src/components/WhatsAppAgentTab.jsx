@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { syncWhatsappBrainSettings } from "../services/databaseService";
+import { getCachedAppSettings, syncWhatsappBrainSettings } from "../services/databaseService";
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -8,21 +8,29 @@ import {
   PhoneIcon,
   RefreshIcon,
   SparklesIcon,
+  TrashIcon,
   WhatsAppIcon,
   ZapIcon,
 } from "./Icons";
 import "./WhatsAppAgentTab.css";
 
 function getCrmSyncPayload(packagesList = []) {
-  let agencyProfile = {};
-  let botConfig = {};
-  try {
-    agencyProfile = JSON.parse(localStorage.getItem("yatra_agency_info") || "{}") || {};
-    botConfig = JSON.parse(localStorage.getItem("yatra_bot_settings") || "{}") || {};
-  } catch {
-    // ignore storage parse failures
-  }
-  return { agencyProfile, botConfig, packagesList };
+  const s = getCachedAppSettings();
+  return {
+    agencyProfile: {
+      name: s.agency_name,
+      whatsapp: s.whatsapp_number,
+      email: s.support_email,
+      departureCity: s.departure_city,
+      timings: s.helpline_timings,
+    },
+    botConfig: {
+      tone: s.ai_tone,
+      autoExtract: s.auto_extract,
+      welcomeMsg: s.welcome_msg,
+    },
+    packagesList,
+  };
 }
 
 function formatWaTime(iso) {
@@ -60,11 +68,10 @@ export default function WhatsAppAgentTab({
   const [manualText, setManualText] = useState("");
   const [sendingManual, setSendingManual] = useState(false);
 
-  // WhatsApp Agent Simulator controls
-  const [simPhone, setSimPhone] = useState("919811223344");
-  const [simName, setSimName] = useState("Vikram Joshi");
-  const [simMessage, setSimMessage] = useState("");
-  const [runningSim, setRunningSim] = useState(false);
+  // Dry-run AI WhatsApp Reply Preview (zero fake leads added to Supabase)
+  const [previewPrompt, setPreviewPrompt] = useState("");
+  const [previewOutput, setPreviewOutput] = useState(null);
+  const [runningPreview, setRunningPreview] = useState(false);
 
   const chatEndRef = useRef(null);
   const activePhoneRef = useRef("");
@@ -339,38 +346,53 @@ export default function WhatsAppAgentTab({
     }
   };
 
-  const handleRunSimulator = async (e) => {
+  const handleRunPreview = async (e) => {
     e.preventDefault();
-    if (!simMessage.trim()) return;
-    setRunningSim(true);
+    if (!previewPrompt.trim()) return;
+    setRunningPreview(true);
     try {
       const res = await fetch("/api/whatsapp-config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "simulate",
-          phone: simPhone,
-          contactName: simName,
-          message: simMessage,
+          action: "preview",
+          message: previewPrompt,
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        showToast(data.error || "Simulator turn failed.");
+        showToast(data.error || "AI preview failed.");
         return;
       }
-      setSimMessage("");
-      await loadSessions(data.phone || simPhone);
-      if (onReloadLeads) onReloadLeads();
-      showToast(
-        data.aiSkipped
-          ? "Message logged (AI auto-reply is currently paused)."
-          : "WhatsApp AI reply generated & synced to Leads CRM!"
-      );
+      setPreviewOutput({
+        prompt: previewPrompt.trim(),
+        reply: data.reply,
+        source: data.aiSource,
+      });
+      setPreviewPrompt("");
+      showToast("Live AI WhatsApp reply preview generated (no DB write).");
     } catch {
-      showToast("Failed to run WhatsApp AI test turn.");
+      showToast("Failed to run WhatsApp AI preview.");
     } finally {
-      setRunningSim(false);
+      setRunningPreview(false);
+    }
+  };
+
+  const handleDeleteSession = async (phone) => {
+    if (!phone) return;
+    try {
+      const res = await fetch("/api/whatsapp-sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete_session", phone }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("WhatsApp chat thread deleted.");
+        await loadSessions("");
+      }
+    } catch {
+      showToast("Failed to delete chat thread.");
     }
   };
 
@@ -650,9 +672,9 @@ export default function WhatsAppAgentTab({
           <div className="wa-inbox-heading">
             <SparklesIcon size={17} />
             <div>
-              <h3>Live WhatsApp Conversations & AI Test Sandbox</h3>
+              <h3>Live WhatsApp Conversations & AI Preview</h3>
               <p>
-                Every real WhatsApp chat & simulated test turn syncs here and captures leads automatically into All Leads.
+                Real WhatsApp conversations sync here live and capture enquiries automatically into All Leads.
               </p>
             </div>
           </div>
@@ -666,35 +688,38 @@ export default function WhatsAppAgentTab({
           </button>
         </div>
 
-        {/* Built-in Test Sandbox Strip */}
-        <form className="wa-sim-bar" onSubmit={handleRunSimulator}>
-          <span className="wa-sim-label">Test WhatsApp AI:</span>
-          <input
-            type="text"
-            className="crm-form-input wa-sim-input-sm"
-            placeholder="Devotee Name"
-            value={simName}
-            onChange={(e) => setSimName(e.target.value)}
-          />
-          <input
-            type="tel"
-            className="crm-form-input wa-sim-input-sm"
-            placeholder="Phone (e.g. 9198...)"
-            value={simPhone}
-            onChange={(e) => setSimPhone(e.target.value)}
-          />
+        {/* Dry-Run Live AI Preview Strip */}
+        <form className="wa-sim-bar" onSubmit={handleRunPreview}>
+          <span className="wa-sim-label">Test Live AI Reply:</span>
           <input
             type="text"
             className="crm-form-input wa-sim-input-msg"
-            placeholder="Send sample WhatsApp msg (e.g. 4 logon ke liye Ayodhya aur Kashi yatra plan bhejo)..."
-            value={simMessage}
-            onChange={(e) => setSimMessage(e.target.value)}
+            placeholder="Test any yatra question (preview only — will not add fake leads)..."
+            value={previewPrompt}
+            onChange={(e) => setPreviewPrompt(e.target.value)}
           />
-          <button type="submit" className="btn-primary wa-btn-compact" disabled={runningSim}>
+          <button type="submit" className="btn-primary wa-btn-compact" disabled={runningPreview}>
             <ZapIcon size={14} />
-            <span>{runningSim ? "AI Thinking..." : "Simulate WhatsApp Turn"}</span>
+            <span>{runningPreview ? "Generating..." : "Preview AI Reply"}</span>
           </button>
         </form>
+
+        {previewOutput && (
+          <div className="wa-preview-drawer">
+            <div className="wa-preview-drawer-top">
+              <strong>AI Reply Preview ({previewOutput.source}) — Prompt: "{previewOutput.prompt}"</strong>
+              <button
+                type="button"
+                className="btn-icon-soft"
+                onClick={() => setPreviewOutput(null)}
+                aria-label="Close preview"
+              >
+                ✕
+              </button>
+            </div>
+            <pre className="wa-preview-text">{previewOutput.reply}</pre>
+          </div>
+        )}
 
         <div className="wa-inbox-grid">
           {/* LEFT THREADS LIST */}
@@ -743,13 +768,23 @@ export default function WhatsAppAgentTab({
                     <strong>{activeSession.contact_name || "WhatsApp Devotee"}</strong>
                     <span>+{activeSession.phone} · Lead Synced</span>
                   </div>
-                  <button
-                    type="button"
-                    className={`wa-handoff-btn ${activeSession.ai_paused ? "paused" : ""}`}
-                    onClick={() => handleToggleThreadPause(activeSession)}
-                  >
-                    {activeSession.ai_paused ? "Resume AI Auto-Reply" : "Pause AI (Human Reply)"}
-                  </button>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <button
+                      type="button"
+                      className={`wa-handoff-btn ${activeSession.ai_paused ? "paused" : ""}`}
+                      onClick={() => handleToggleThreadPause(activeSession)}
+                    >
+                      {activeSession.ai_paused ? "Resume AI Auto-Reply" : "Pause AI (Human Reply)"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon-soft danger"
+                      onClick={() => handleDeleteSession(activeSession.phone)}
+                      title="Delete Chat Thread"
+                    >
+                      <TrashIcon size={14} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="wa-chat-scroll">

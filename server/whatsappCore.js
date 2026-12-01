@@ -335,6 +335,89 @@ async function syncWhatsAppLead({ supabase, session, phone, contactName, capture
   return created?.id || null;
 }
 
+export async function loadLiveBrainInputs(supabase, configRow) {
+  let packagesList =
+    Array.isArray(configRow?.packages_snapshot) && configRow.packages_snapshot.length > 0
+      ? configRow.packages_snapshot
+      : INITIAL_PACKAGES;
+
+  let tone = configRow?.ai_tone || "bhakt";
+  let agencyInfo = {
+    name: configRow?.agency_name || "Bhakti Yatra Tours & Travels",
+    departureCity: configRow?.departure_city || "New Delhi / Haridwar",
+    timings: configRow?.helpline_timings || "06:00 AM - 10:00 PM (All 7 Days)",
+  };
+
+  try {
+    const [{ data: pkgRows }, { data: settingsRow }] = await Promise.all([
+      supabase.from("packages").select("*").eq("status", "active").order("sort_order", { ascending: true }),
+      supabase.from("app_settings").select("*").eq("id", "default").maybeSingle(),
+    ]);
+
+    if (Array.isArray(pkgRows) && pkgRows.length > 0) {
+      packagesList = pkgRows.map((p) => ({
+        ...p,
+        from: p.departure_from || p.from || "",
+      }));
+    }
+    if (settingsRow) {
+      tone = settingsRow.ai_tone || tone;
+      agencyInfo = {
+        name: settingsRow.agency_name || agencyInfo.name,
+        departureCity: settingsRow.departure_city || agencyInfo.departureCity,
+        timings: settingsRow.helpline_timings || agencyInfo.timings,
+      };
+    }
+  } catch {
+    // keep whatsapp_config values on fallback
+  }
+
+  return { tone, agencyInfo, packagesList };
+}
+
+/**
+ * Dry-run AI WhatsApp reply preview (zero database writes, zero fake leads)
+ */
+export async function previewWhatsAppAgentReply({ supabase, geminiKey, configRow, userText }) {
+  const cleanText = String(userText || "").trim();
+  if (!cleanText) {
+    return { ok: false, error: "Message text is required" };
+  }
+
+  const liveInputs = await loadLiveBrainInputs(supabase, configRow);
+  const systemPrompt = buildYatraSystemPrompt({
+    tripContext: {},
+    tone: liveInputs.tone,
+    agencyInfo: liveInputs.agencyInfo,
+    packagesList: liveInputs.packagesList,
+    channel: "whatsapp",
+  });
+
+  let parsed = null;
+  let aiSource = "offline";
+  if (geminiKey && geminiKey.trim().length >= 10) {
+    const aiResult = await runPlannerRequest(geminiKey, {
+      systemPrompt,
+      contents: [{ role: "user", parts: [{ text: cleanText }] }],
+    });
+    if (aiResult.ok && aiResult.parsed) {
+      parsed = aiResult.parsed;
+      aiSource = aiResult.model || "gemini";
+    }
+  }
+
+  if (!parsed) {
+    parsed = buildOfflineFallbackReply(cleanText);
+  }
+
+  return {
+    ok: true,
+    dryRun: true,
+    aiSource,
+    reply: formatPlanForWhatsApp(parsed, liveInputs.agencyInfo.name),
+  };
+}
+
 export async function processInboundWhatsAppTurn({
   supabase,
   geminiKey,
@@ -430,18 +513,12 @@ export async function processInboundWhatsAppTurn({
     contents.push({ role: "user", parts: [{ text: textBody }] });
   }
 
+  const liveInputs = await loadLiveBrainInputs(supabase, configRow);
   const systemPrompt = buildYatraSystemPrompt({
     tripContext: session?.trip_context || {},
-    tone: configRow.ai_tone || "bhakt",
-    agencyInfo: {
-      name: configRow.agency_name,
-      departureCity: configRow.departure_city,
-      timings: configRow.helpline_timings,
-    },
-    packagesList:
-      Array.isArray(configRow.packages_snapshot) && configRow.packages_snapshot.length > 0
-        ? configRow.packages_snapshot
-        : INITIAL_PACKAGES,
+    tone: liveInputs.tone,
+    agencyInfo: liveInputs.agencyInfo,
+    packagesList: liveInputs.packagesList,
     channel: "whatsapp",
   });
 

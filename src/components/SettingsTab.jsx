@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  reseedLocalLeads,
-  clearAllLocalLeads,
+  clearAllCloudLeads,
+  DEFAULT_APP_SETTINGS,
+  fetchAppSettings,
+  getCachedAppSettings,
   getStorageInfo,
-  syncWhatsappBrainSettings,
+  importLeadsToCloud,
+  saveAppSettings,
 } from "../services/databaseService";
-import { resetPackages } from "../services/packageService";
+import { importPackagesToCloud, resetPackages } from "../services/packageService";
 import {
   AlertIcon,
   BuildingIcon,
@@ -36,57 +39,50 @@ export default function SettingsTab({
   const [showPinText, setShowPinText] = useState(false);
   const activeSavedPin = localStorage.getItem("yatra_admin_pin") || "1234";
 
-  // 2. Agency Profile State
+  // 2. Agency Profile & AI Settings synced live with Supabase app_settings
   const [agencyProfile, setAgencyProfile] = useState(() => {
-    try {
-      const saved = localStorage.getItem("yatra_agency_info");
-      return saved
-        ? JSON.parse(saved)
-        : {
-            name: "Bhakti Yatra Tours & Travels",
-            whatsapp: "919876543210",
-            email: "darshan@bhaktiyatra.in",
-            departureCity: "New Delhi / Haridwar",
-            timings: "06:00 AM - 10:00 PM (All 7 Days)",
-          };
-    } catch {
-      return {
-        name: "Bhakti Yatra Tours & Travels",
-        whatsapp: "919876543210",
-        email: "darshan@bhaktiyatra.in",
-        departureCity: "New Delhi / Haridwar",
-        timings: "06:00 AM - 10:00 PM (All 7 Days)",
-      };
-    }
+    const cached = getCachedAppSettings();
+    return {
+      name: cached.agency_name,
+      whatsapp: cached.whatsapp_number,
+      email: cached.support_email,
+      departureCity: cached.departure_city,
+      timings: cached.helpline_timings,
+    };
   });
 
-  // 3. AI Persona & Bot Settings
   const [botConfig, setBotConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem("yatra_bot_settings");
-      return saved
-        ? JSON.parse(saved)
-        : {
-            tone: "bhakt",
-            autoExtract: true,
-            welcomeMsg:
-              "Namaste! 🙏 Main **Yatra Saathi** hoon — aapka **AI Pilgrimage Trip Planner**.\n\nAap bas apna **Dham, City, Dates aur Family members** batayein — main abhi ke season, kapat timings, senior citizen care aur 3-tier budget ke hisaab se aapka poora custom yatra plan taiyar kar dunga!",
-          };
-    } catch {
-      return {
-        tone: "bhakt",
-        autoExtract: true,
-        welcomeMsg:
-          "Namaste! 🙏 Main **Yatra Saathi** hoon — aapka **AI Pilgrimage Trip Planner**.\n\nAap bas apna **Dham, City, Dates aur Family members** batayein — main abhi ke season, kapat timings, senior citizen care aur 3-tier budget ke hisaab se aapka poora custom yatra plan taiyar kar dunga!",
-      };
-    }
+    const cached = getCachedAppSettings();
+    return {
+      tone: cached.ai_tone,
+      autoExtract: cached.auto_extract,
+      welcomeMsg: cached.welcome_msg,
+    };
   });
+
+  useEffect(() => {
+    fetchAppSettings().then((s) => {
+      if (!s) return;
+      setAgencyProfile({
+        name: s.agency_name || DEFAULT_APP_SETTINGS.agency_name,
+        whatsapp: s.whatsapp_number || "",
+        email: s.support_email || "",
+        departureCity: s.departure_city || DEFAULT_APP_SETTINGS.departure_city,
+        timings: s.helpline_timings || DEFAULT_APP_SETTINGS.helpline_timings,
+      });
+      setBotConfig({
+        tone: s.ai_tone || "bhakt",
+        autoExtract: s.auto_extract !== false,
+        welcomeMsg: s.welcome_msg || DEFAULT_APP_SETTINGS.welcome_msg,
+      });
+    });
+  }, []);
 
   // Active section filter
   const [activeSection, setActiveSection] = useState("all");
 
   // Styled Confirmation Modal state (replaces window.confirm)
-  const [confirmAction, setConfirmAction] = useState(null); // "reseed" | "resetPackages" | "factoryReset" | null
+  const [confirmAction, setConfirmAction] = useState(null); // "clearLeads" | "resetPackages" | "factoryReset" | null
 
   const storageInfo = getStorageInfo();
 
@@ -113,20 +109,28 @@ export default function SettingsTab({
     showToast("Admin access PIN updated successfully.");
   };
 
-  // Handler: Save Agency Profile
-  const handleSaveAgencyProfile = (e) => {
+  // Handler: Save Agency Profile live to Supabase
+  const handleSaveAgencyProfile = async (e) => {
     e.preventDefault();
-    localStorage.setItem("yatra_agency_info", JSON.stringify(agencyProfile));
-    syncWhatsappBrainSettings({ agencyProfile, botConfig, packagesList });
-    showToast("Agency profile details saved.");
+    await saveAppSettings({
+      agency_name: agencyProfile.name,
+      whatsapp_number: agencyProfile.whatsapp,
+      support_email: agencyProfile.email,
+      departure_city: agencyProfile.departureCity,
+      helpline_timings: agencyProfile.timings,
+    });
+    showToast("Agency profile saved live to Supabase.");
   };
 
-  // Handler: Save Bot Config
-  const handleSaveBotConfig = (e) => {
+  // Handler: Save Bot Config live to Supabase
+  const handleSaveBotConfig = async (e) => {
     e.preventDefault();
-    localStorage.setItem("yatra_bot_settings", JSON.stringify(botConfig));
-    syncWhatsappBrainSettings({ agencyProfile, botConfig, packagesList });
-    showToast("AI Assistant preferences saved & synced.");
+    await saveAppSettings({
+      ai_tone: botConfig.tone,
+      auto_extract: botConfig.autoExtract,
+      welcome_msg: botConfig.welcomeMsg,
+    });
+    showToast("AI Assistant preferences saved & synced live.");
   };
 
   // Handler: Export Backup JSON
@@ -157,24 +161,39 @@ export default function SettingsTab({
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const parsed = JSON.parse(event.target?.result);
         if (parsed.leads && Array.isArray(parsed.leads)) {
-          localStorage.setItem("yatra_crm_leads", JSON.stringify(parsed.leads));
+          await importLeadsToCloud(parsed.leads);
         }
         if (parsed.packages && Array.isArray(parsed.packages)) {
-          localStorage.setItem("yatra_crm_packages", JSON.stringify(parsed.packages));
+          await importPackagesToCloud(parsed.packages);
         }
-        if (parsed.agency) {
-          localStorage.setItem("yatra_agency_info", JSON.stringify(parsed.agency));
-          setAgencyProfile(parsed.agency);
+        if (parsed.agency || parsed.bot) {
+          const nextSettings = {
+            ...(parsed.agency
+              ? {
+                  agency_name: parsed.agency.name || DEFAULT_APP_SETTINGS.agency_name,
+                  whatsapp_number: parsed.agency.whatsapp || "",
+                  support_email: parsed.agency.email || "",
+                  departure_city: parsed.agency.departureCity || DEFAULT_APP_SETTINGS.departure_city,
+                  helpline_timings: parsed.agency.timings || DEFAULT_APP_SETTINGS.helpline_timings,
+                }
+              : {}),
+            ...(parsed.bot
+              ? {
+                  ai_tone: parsed.bot.tone || "bhakt",
+                  auto_extract: parsed.bot.autoExtract !== false,
+                  welcome_msg: parsed.bot.welcomeMsg || DEFAULT_APP_SETTINGS.welcome_msg,
+                }
+              : {}),
+          };
+          await saveAppSettings(nextSettings);
+          if (parsed.agency) setAgencyProfile(parsed.agency);
+          if (parsed.bot) setBotConfig(parsed.bot);
         }
-        if (parsed.bot) {
-          localStorage.setItem("yatra_bot_settings", JSON.stringify(parsed.bot));
-          setBotConfig(parsed.bot);
-        }
-        showToast("Backup restored successfully.");
+        showToast("Backup restored cleanly into live Supabase DB.");
         if (onReloadData) onReloadData();
       } catch {
         showToast("Invalid JSON file. Please upload a valid CRM backup.");
@@ -184,20 +203,23 @@ export default function SettingsTab({
     e.target.value = "";
   };
 
-  const executeConfirmedAction = () => {
-    if (confirmAction === "reseed") {
-      reseedLocalLeads();
-      showToast("Sample devotee leads restored.");
+  const executeConfirmedAction = async () => {
+    if (confirmAction === "clearLeads") {
+      await clearAllCloudLeads();
+      showToast("All leads wiped cleanly from Supabase Cloud DB.");
       if (onReloadData) onReloadData();
     } else if (confirmAction === "resetPackages") {
-      resetPackages();
-      showToast("Standard pilgrimage packages restored.");
+      await resetPackages();
+      showToast("Standard pilgrimage packages restored in Supabase.");
       if (onReloadData) onReloadData();
     } else if (confirmAction === "factoryReset") {
-      clearAllLocalLeads();
-      resetPackages();
+      await Promise.all([
+        clearAllCloudLeads(),
+        resetPackages(),
+        saveAppSettings(DEFAULT_APP_SETTINGS),
+      ]);
       localStorage.removeItem("yatra_admin_pin");
-      showToast("CRM data reset to factory defaults.");
+      showToast("CRM & Cloud tables reset to clean defaults.");
       if (onReloadData) onReloadData();
     }
     setConfirmAction(null);
@@ -377,8 +399,7 @@ export default function SettingsTab({
                     value={agencyProfile.whatsapp}
                     onChange={(e) => setAgencyProfile({ ...agencyProfile, whatsapp: e.target.value.replace(/[^\d+]/g, "") })}
                     className="input-pro"
-                    placeholder="e.g. 919876543210"
-                    required
+                    placeholder="e.g. 9198... (with country code)"
                   />
                 </div>
               </div>
@@ -525,7 +546,7 @@ export default function SettingsTab({
                       ? "Cloud Database Synchronized + Local Cache"
                       : "Standalone Browser Storage"}
                     <div style={{ fontSize: "0.75rem", color: "var(--crm-text-muted)" }}>
-                      Total Cached Leads: <strong>{leads.length}</strong> · Active Pilgrimage Packages:{" "}
+                      Live Leads in DB: <strong>{leads.length}</strong> · Active Pilgrimage Packages:{" "}
                       <strong>{packagesList.length}</strong>
                     </div>
                   </div>
@@ -541,7 +562,7 @@ export default function SettingsTab({
                     </div>
                     <div className="backup-info">
                       <h5>Download Full Backup</h5>
-                      <p>Export all devotee leads, tour packages, and settings to a JSON backup file.</p>
+                      <p>Export all live devotee leads, tour packages, and settings to JSON.</p>
                     </div>
                   </div>
                   <button type="button" className="btn-pro-primary" onClick={handleDownloadBackup}>
@@ -558,7 +579,7 @@ export default function SettingsTab({
                     </div>
                     <div className="backup-info">
                       <h5>Restore from Backup</h5>
-                      <p>Recover leads and packages from a previously exported JSON backup file.</p>
+                      <p>Upload a JSON backup file to restore leads, packages, and settings to Cloud DB.</p>
                     </div>
                   </div>
                   <label className="btn-pro-outline btn-file-label">
@@ -573,20 +594,20 @@ export default function SettingsTab({
                   </label>
                 </div>
 
-                {/* 3. Re-seed Sample Leads */}
+                {/* 3. Clear All Leads */}
                 <div className="backup-action-card">
                   <div className="backup-card-top">
                     <div className="backup-icon-wrap">
                       <RefreshIcon size={18} />
                     </div>
                     <div className="backup-info">
-                      <h5>Re-seed Sample Leads</h5>
-                      <p>Reload realistic sample devotee leads for testing and demonstration.</p>
+                      <h5>Clear All Leads</h5>
+                      <p>Permanently remove all enquiry rows from your live Supabase leads table.</p>
                     </div>
                   </div>
-                  <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("reseed")}>
+                  <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("clearLeads")}>
                     <RefreshIcon size={14} />
-                    <span>Restore Sample Leads</span>
+                    <span>Wipe Leads Table</span>
                   </button>
                 </div>
 
@@ -598,7 +619,7 @@ export default function SettingsTab({
                     </div>
                     <div className="backup-info">
                       <h5>Reset Pilgrimage Packages</h5>
-                      <p>Reload the original 6 standard pilgrimage packages into the catalog.</p>
+                      <p>Restore the 6 core pilgrimage packages inside your Supabase catalog.</p>
                     </div>
                   </div>
                   <button type="button" className="btn-pro-outline" onClick={() => setConfirmAction("resetPackages")}>
@@ -615,8 +636,8 @@ export default function SettingsTab({
                     <AlertIcon size={20} />
                   </span>
                   <div>
-                    <strong>Danger Zone: Factory Reset</strong>
-                    <p>All cached leads, custom packages, and settings will be wiped, and the PIN will reset to 1234.</p>
+                    <strong>Danger Zone: Factory Reset Cloud CRM</strong>
+                    <p>All live leads will be deleted, packages and agency settings reset to defaults, and PIN reset to 1234.</p>
                   </div>
                 </div>
                 <button type="button" className="btn-danger-solid" onClick={() => setConfirmAction("factoryReset")}>
@@ -633,8 +654,8 @@ export default function SettingsTab({
         <div className="drawer-backdrop" onClick={() => setConfirmAction(null)}>
           <div className="crm-modal-box" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
             <div className="crm-modal-header">
-              <h3 style={{ color: confirmAction === "factoryReset" ? "var(--crm-danger)" : "var(--crm-text)" }}>
-                {confirmAction === "reseed" && "Restore Sample Leads"}
+              <h3 style={{ color: confirmAction !== "resetPackages" ? "var(--crm-danger)" : "var(--crm-text)" }}>
+                {confirmAction === "clearLeads" && "Wipe All Leads Confirmation"}
                 {confirmAction === "resetPackages" && "Reset Tour Packages"}
                 {confirmAction === "factoryReset" && "Confirm Factory Reset"}
               </h3>
@@ -642,9 +663,9 @@ export default function SettingsTab({
             </div>
             <div className="crm-modal-body">
               <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--crm-text-secondary)", lineHeight: 1.55 }}>
-                {confirmAction === "reseed" && "This will restore the 3 realistic sample devotee leads to your local CRM cache."}
-                {confirmAction === "resetPackages" && "This will reset your pilgrimage packages catalog back to the 6 standard packages."}
-                {confirmAction === "factoryReset" && "Warning: This will permanently wipe all locally cached leads, custom tour packages, and reset your admin PIN back to 1234. This action cannot be undone."}
+                {confirmAction === "clearLeads" && "This will permanently delete every devotee lead from your live Supabase PostgreSQL database."}
+                {confirmAction === "resetPackages" && "This will restore your Supabase pilgrimage packages catalog back to the 6 standard circuits."}
+                {confirmAction === "factoryReset" && "Warning: This will permanently wipe all live Supabase leads, reset your packages & agency settings to defaults, and reset your admin PIN back to 1234."}
               </p>
             </div>
             <div className="crm-modal-footer">
@@ -654,7 +675,7 @@ export default function SettingsTab({
               <button
                 type="button"
                 className="btn-primary"
-                style={confirmAction === "factoryReset" ? { background: "var(--crm-danger)" } : undefined}
+                style={confirmAction !== "resetPackages" ? { background: "var(--crm-danger)" } : undefined}
                 onClick={executeConfirmedAction}
               >
                 {confirmAction === "factoryReset" ? "Reset Everything" : "Confirm"}

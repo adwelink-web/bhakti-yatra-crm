@@ -173,10 +173,11 @@ export default function CrmDashboard({ onSwitchToChat }) {
 
   const loadData = useCallback(async () => {
     setLoading(true);
-    const [leadsData, statsData] = await Promise.all([fetchLeads(), getLeadStats()]);
+    const [leadsData, packagesData] = await Promise.all([fetchLeads(), fetchPackages()]);
+    const statsData = await getLeadStats(leadsData);
     setLeads(leadsData);
     setStats(statsData);
-    setPackagesList(fetchPackages());
+    setPackagesList(packagesData);
     fetch("/api/whatsapp-config")
       .then((r) => r.json())
       .then((d) => {
@@ -241,7 +242,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
   };
 
   // Tour Package Actions
-  const handleSaveTourSubmit = (e) => {
+  const handleSaveTourSubmit = async (e) => {
     e.preventDefault();
     if (!tourForm.name.trim() || !tourForm.price.trim()) {
       return showToast("Package Name and Price are required.");
@@ -254,7 +255,7 @@ export default function CrmDashboard({ onSwitchToChat }) {
         : tourForm.inclusions,
     };
 
-    const updated = savePackage(payload);
+    const updated = await savePackage(payload);
     setPackagesList(updated);
     syncWhatsappBrainSettings({ packagesList: updated });
     setShowTourModal(false);
@@ -285,9 +286,9 @@ export default function CrmDashboard({ onSwitchToChat }) {
     setShowTourModal(true);
   };
 
-  const handleConfirmDeleteTour = () => {
+  const handleConfirmDeleteTour = async () => {
     if (!confirmDeleteTourId) return;
-    const updated = deletePackage(confirmDeleteTourId);
+    const updated = await deletePackage(confirmDeleteTourId);
     setPackagesList(updated);
     syncWhatsappBrainSettings({ packagesList: updated });
     setConfirmDeleteTourId(null);
@@ -1079,7 +1080,13 @@ export default function CrmDashboard({ onSwitchToChat }) {
                         </td>
                         <td>
                           <div style={{ fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                            <strong>{lead.travellers ? `${lead.travellers} pax` : "—"}</strong>
+                            <strong>
+                              {lead.travellers
+                                ? /\bpax\b/i.test(lead.travellers)
+                                  ? lead.travellers
+                                  : `${lead.travellers} pax`
+                                : "—"}
+                            </strong>
                             <div style={{ color: "var(--crm-text-muted)", fontSize: "0.74rem" }}>
                               {lead.preferred_date || "Open dates"}
                             </div>
@@ -1183,7 +1190,12 @@ export default function CrmDashboard({ onSwitchToChat }) {
                             </div>
                             <div className="kanban-card-details">
                               <span>
-                                <UsersIcon size={12} /> {lead.travellers || "—"} pax
+                                <UsersIcon size={12} />{" "}
+                                {lead.travellers
+                                  ? /\bpax\b/i.test(lead.travellers)
+                                    ? lead.travellers
+                                    : `${lead.travellers} pax`
+                                  : "—"}
                               </span>
                               <span>·</span>
                               <span>

@@ -8,7 +8,7 @@ import {
   getServerRuntimeEnv,
   makeTokenHint,
   normalizePhoneDigits,
-  processInboundWhatsAppTurn,
+  previewWhatsAppAgentReply,
   sanitizePublicConfig,
   sendMetaWhatsAppText,
 } from "../server/whatsappCore.js";
@@ -99,6 +99,26 @@ export async function handleWhatsappConfigPost(request, overrideEnv = {}) {
 
       if (error) {
         return Response.json({ ok: false, error: error.message }, { status: 500 });
+      }
+
+      // Auto-sync official WhatsApp number to app_settings if blank
+      if (profile.displayPhone) {
+        const cleanDigits = profile.displayPhone.replace(/\D/g, "");
+        if (cleanDigits) {
+          const { data: appRow } = await supabase
+            .from("app_settings")
+            .select("whatsapp_number")
+            .eq("id", "default")
+            .maybeSingle();
+          if (!appRow?.whatsapp_number) {
+            await supabase
+              .from("app_settings")
+              .upsert(
+                { id: "default", whatsapp_number: cleanDigits, updated_at: new Date().toISOString() },
+                { onConflict: "id" }
+              );
+          }
+        }
       }
 
       return Response.json({ ok: true, config: sanitizePublicConfig(updated), metaProfile: profile });
@@ -236,27 +256,20 @@ export async function handleWhatsappConfigPost(request, overrideEnv = {}) {
       return Response.json({ ok: true, waMessageId: sent.waMessageId, to: toPhone });
     }
 
-    if (action === "simulate") {
-      const phone = normalizePhoneDigits(body.phone || "919800011223");
-      const contactName = String(body.contactName || "Demo Devotee").trim();
+    if (action === "simulate" || action === "preview") {
       const userText = String(body.message || "").trim();
-
       if (!userText) {
         return Response.json({ ok: false, error: "Message text is required" }, { status: 400 });
       }
 
-      const simResult = await processInboundWhatsAppTurn({
+      const previewRes = await previewWhatsAppAgentReply({
         supabase,
         geminiKey: env.geminiKey,
         configRow: current,
-        phone,
-        contactName,
         userText,
-        waMessageId: null,
-        isSimulated: true,
       });
 
-      return Response.json(simResult);
+      return Response.json(previewRes);
     }
 
     return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });

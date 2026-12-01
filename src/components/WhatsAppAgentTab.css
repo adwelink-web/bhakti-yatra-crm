@@ -419,6 +419,36 @@
   height: 36px !important;
 }
 
+.wa-preview-drawer {
+  padding: 12px 20px;
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
+}
+
+.wa-preview-drawer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #166534;
+  margin-bottom: 6px;
+}
+
+.wa-preview-text {
+  margin: 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #dcfce7;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
 .wa-inbox-grid {
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
